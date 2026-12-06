@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cuewise"
+version = "0.0.1"
+description = "A small local model that tells a voice agent when to speak, wait, hold or yield."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "onnxruntime>=1.18"]
+keywords = ["voice agents", "turn-taking", "end-of-turn", "barge-in", "onnx"]
+
+[project.optional-dependencies]
+pipecat = ["pipecat-ai>=1.17"]
+livekit = ["livekit-agents>=1.9"]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/cuewise"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["python"]
