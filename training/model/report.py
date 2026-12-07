@@ -32,7 +32,8 @@ def _rows(run: Path) -> tuple[list[dict], dict[int, dict]]:
             steps.append(row)
     start = run / "start.json"
     if 0 not in epochs and start.exists():
-        epochs[0] = {"epoch": 0, "step": 0, "val": json.loads(start.read_text())["val"]}
+        saved = json.loads(start.read_text())
+        epochs[0] = {"epoch": 0, "step": 0, "val": saved["val"], **({"val_sets": saved["val_sets"]} if "val_sets" in saved else {})}
     return steps, epochs
 
 
@@ -52,11 +53,18 @@ def _summary(val: dict) -> dict:
 def build(run: Path) -> dict:
     config = json.loads((run / "config.json").read_text())
     steps, epochs = _rows(run)
-    table = {e: _summary(r["val"]) for e, r in sorted(epochs.items())}
+    table = {}
+    for e, r in sorted(epochs.items()):
+        table[e] = _summary(r["val"])
+        if r.get("val_sets"):  # several validation sets: the run's score is their mean (train.validate)
+            table[e]["score"] = statistics.mean(_score(v) for v in r["val_sets"].values() if _score(v) is not None)
+    by_set = {e: {name: _summary(v) for name, v in r["val_sets"].items()} for e, r in sorted(epochs.items()) if r.get("val_sets")}
     trained = {e: s for e, s in table.items() if e > 0 and s["score"] is not None}
     best = max(trained, key=lambda e: trained[e]["score"]) if trained else None
     start = table.get(0)
-    report = {"run": run.name, "config": config, "epochs": table, "best_epoch": best,
+    compare = run / "compare-test.json"
+    report = {"run": run.name, "config": config, "epochs": table, "val_sets": by_set, "best_epoch": best,
+              "test_vs_smart_turn": json.loads(compare.read_text()) if compare.exists() else None,
               "planned_epochs": config.get("epochs"), "completed_epochs": len(trained),
               "train_seconds": steps[-1].get("elapsed_s") if steps else None,
               "start_is_smart_turn": bool(config.get("warm_start"))}
@@ -99,6 +107,14 @@ def findings(report: dict) -> list[str]:
         lines.append(f"End of turn, best epoch ({best}) vs {who} on the same validation set: AUROC "
                      f"{_f(change['eot_auroc'], signed=True)}, false cut-offs at 90% of turn ends caught "
                      f"{_f(cut, percent=True, signed=True)} ({'fewer' if cut is not None and cut < 0 else 'more or equal'}).")
+    test = report.get("test_vs_smart_turn")
+    for name, s in ((test or {}).get("sets") or {}).items():
+        d, ci = s["delta"].get("false_cutoff@90"), s["ci95"].get("false_cutoff@90")
+        if d is not None and ci:
+            verdict = "better" if ci[1] < 0 else "worse" if ci[0] > 0 else "no clear difference"
+            lines.append(f"Test set {name}: false cut-offs at 90% caught {_f(s['start']['false_cutoff@90'], percent=True)} (Smart Turn) "
+                         f"→ {_f(s['trained']['false_cutoff@90'], percent=True)} ({_f(d, percent=True, signed=True)}, "
+                         f"95% CI {ci[0] * 100:+.1f} to {ci[1] * 100:+.1f} pp): {verdict}.")
     delta = report.get("last_epoch_score_change")
     if delta is not None and abs(delta) < 0.005:
         lines.append(f"Plateau: the last epoch changed the validation score by {_f(delta, 4, signed=True)}; "
@@ -130,11 +146,22 @@ def markdown(report: dict) -> str:
         out.append(f"| {epoch}{mark} | {_f(s['eot_auroc'])} | {_f(s['eot_false_cutoff'], percent=True)} | {_f(s['eot_ece'])} | "
                    f"{_f(s['continue_auroc'])} | {_f(s['floor_accuracy'])} | {_f(s['recall_backchannel'], 2)} / "
                    f"{_f(s['recall_barge_in'], 2)} / {_f(s['recall_other'], 2)} | {_f(s['score'], 4)} |")
+    if report.get("val_sets"):
+        out += ["", "## Validation by set", "", "The run score is the mean of the set scores, so the best epoch must do well on every set.", "",
+                "| Epoch | Set | EoT AUROC | False cut-offs @90% | EoT ECE | Continue AUROC |", "|---|---|---|---|---|---|"]
+        for epoch, sets in report["val_sets"].items():
+            for name, s in sets.items():
+                out.append(f"| {epoch} | {name} | {_f(s['eot_auroc'])} | {_f(s['eot_false_cutoff'], percent=True)} | "
+                           f"{_f(s['eot_ece'])} | {_f(s['continue_auroc'])} |")
     if "loss" in report:
         first, last = report["loss"]["first"], report["loss"]["last10_mean"]
         out += ["", "## Training loss", "", "| | Total | End of turn | Will continue | Floor |", "|---|---|---|---|---|",
                 "| First batch | " + " | ".join(_f(first.get(k)) for k in ("loss", *HEADS, "floor")) + " |",
                 "| Last 10 logged batches (mean) | " + " | ".join(_f(last.get(k)) for k in ("loss", *HEADS, "floor")) + " |"]
+    if report.get("test_vs_smart_turn"):
+        from .compare import markdown as compare_markdown
+        body = compare_markdown(report["test_vs_smart_turn"]).split("\n", 2)[2]
+        out += ["", "## Test sets vs Smart Turn v3.2 (best checkpoint)", "", body.rstrip()]
     return "\n".join(out) + "\n"
 
 

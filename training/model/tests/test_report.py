@@ -63,3 +63,46 @@ def test_training_logs_epoch_zero_and_writes_a_report(tmp_path, monkeypatch):
     epochs = [json.loads(l)["epoch"] for l in (run / "metrics.jsonl").read_text().splitlines() if '"val"' in l]
     assert epochs == [0, 1] and (run / "report.md").exists()
     assert json.loads((run / "report.json").read_text())["best_epoch"] == 1
+
+
+def test_manifest_repeats_and_per_set_validation_pick_the_best_epoch_on_every_set(tmp_path, monkeypatch):
+    from model import train
+    assert train.parse_manifests("a,b*3") == [(train.Path("a"), 1), (train.Path("b"), 3)]
+    audio = (np.sin(np.arange(16000 * 2) / 16000 * 2 * np.pi * 220) * 8000).astype("<i2")
+    with wave.open(str(tmp_path / "a.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(audio.tobytes())
+    record = {"event": "pause", "audio_path": "a.wav", "ihm_path": None, "audio_start": 0.0, "audio_end": 2.0,
+              "will_continue": None, "overlap_class": None}
+    for name, has_val in (("one", True), ("two", True), ("noval", False)):
+        (tmp_path / name).mkdir()
+        rows = "\n".join(json.dumps({**record, "id": f"{name}{i}", "end_of_turn": i % 2 == 0}) for i in range(2))
+        (tmp_path / name / "train.jsonl").write_text(rows)
+        (tmp_path / name / "val.jsonl").write_text(rows if has_val else "")
+    run = tmp_path / "run"
+    monkeypatch.setattr(sys, "argv", ["train", "--manifests", f"{tmp_path / 'one'},{tmp_path / 'two'}*2,{tmp_path / 'noval'}",
+                                      "--data-dir", str(tmp_path), "--out", str(run), "--epochs", "1", "--batch", "2",
+                                      "--workers", "0", "--device", "cpu"])
+    train.main()
+    config = json.loads((run / "config.json").read_text())
+    assert config["train_examples"] == 2 + 4 + 2 and config["val_sets"] == {"one": 2, "two": 2}
+    rows = [json.loads(l) for l in (run / "metrics.jsonl").read_text().splitlines() if '"val"' in l]
+    assert set(rows[1]["val_sets"]) == {"one", "two"} and "score" in rows[1]
+    md = (run / "report.md").read_text()
+    assert "## Validation by set" in md and "| 1 | two |" in md
+
+
+def test_report_includes_the_test_comparison_with_a_verdict(tmp_path):
+    run = make_run(tmp_path)
+    m = lambda cut: {"auroc": 0.8, "ece": 0.05, "false_cutoff@80": cut, "false_cutoff@90": cut, "false_cutoff@95": cut}
+    (run / "compare-test.json").write_text(json.dumps({"run": "r", "checkpoint": "best.pt", "split": "test", "sets": {
+        "ami": {"examples": 10, "turn_ends": 4, "start": m(0.7), "trained": m(0.4),
+                "delta": {"auroc": 0.0, "false_cutoff@80": -0.3, "false_cutoff@90": -0.3, "false_cutoff@95": -0.3},
+                "ci95": {"unit": "example", "clusters": 3, "auroc": [-0.01, 0.01], "false_cutoff@80": [-0.35, -0.25],
+                         "false_cutoff@90": [-0.35, -0.25], "false_cutoff@95": [-0.35, -0.25]}},
+        "smart_turn": {"examples": 10, "turn_ends": 5, "start": m(0.04), "trained": m(0.5),
+                       "delta": {"auroc": 0.0, "false_cutoff@80": 0.46, "false_cutoff@90": 0.46, "false_cutoff@95": 0.46},
+                       "ci95": {"unit": "example", "clusters": 3, "auroc": [-0.01, 0.01], "false_cutoff@80": [0.4, 0.5],
+                                "false_cutoff@90": [0.4, 0.5], "false_cutoff@95": [0.4, 0.5]}}}}))
+    md = report.markdown(report.write(run))
+    assert "Test set ami" in md and ": better." in md and "Test set smart_turn" in md and ": worse." in md
+    assert "## Test sets vs Smart Turn v3.2" in md

@@ -6,3 +6,4 @@ training/data/
 *.onnx
 dist/
 runs/
+.DS_Store

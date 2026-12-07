@@ -42,8 +42,28 @@ def collate(items: list[dict]) -> dict:
             for key in items[0]}
 
 
-def datasets(manifests: list[Path], data_dir: Path, split: str, augment, limit: int | None) -> ConcatDataset:
-    return ConcatDataset([PauseDataset(m / f"{split}.jsonl", data_dir, augment=augment, limit=limit) for m in manifests])
+def parse_manifests(spec: str) -> list[tuple[Path, int]]:
+    """"ami,icsi,smart_turn*3" -> [(ami, 1), (icsi, 1), (smart_turn, 3)]: a repeat count weights a smaller set."""
+    out = []
+    for part in spec.split(","):
+        path, _, repeat = part.partition("*")
+        out.append((Path(path), int(repeat or 1)))
+    return out
+
+
+def datasets(manifests: list[tuple[Path, int]], data_dir: Path, split: str, augment, limit: int | None) -> ConcatDataset:
+    parts = []
+    for path, repeat in manifests:
+        ds = PauseDataset(path / f"{split}.jsonl", data_dir, augment=augment, limit=limit)
+        parts += [ds] * repeat
+    return ConcatDataset(parts)
+
+
+def val_sets(manifests: list[tuple[Path, int]], data_dir: Path, limit: int | None) -> dict[str, PauseDataset]:
+    """One validation set per manifest that has one (ICSI has none by design)."""
+    sets = {path.name: PauseDataset(path / "val.jsonl", data_dir, limit=limit) for path, _ in manifests
+            if (path / "val.jsonl").exists()}
+    return {name: ds for name, ds in sets.items() if len(ds)}
 
 
 @torch.no_grad()
@@ -70,6 +90,14 @@ def evaluate(model: CuewiseNet, loader: DataLoader, device: torch.device) -> dic
     return report
 
 
+def validate(model: CuewiseNet, loaders: dict[str, DataLoader], device: torch.device) -> dict:
+    """Per-set reports. "val" is the first set's (kept for older tools); the run score is the mean of set scores,
+    so a checkpoint must do well on every set, not only the biggest."""
+    reports = {name: evaluate(model, loader, device) for name, loader in loaders.items()}
+    return {"val": next(iter(reports.values())), "val_sets": reports,
+            "score": float(np.mean([score(r) for r in reports.values()]))}
+
+
 def score(report: dict) -> float:
     values = [report[h]["auroc"] for h in ("end_of_turn", "will_continue") if report.get(h, {}).get("auroc") is not None]
     return float(np.mean(values)) if values else 0.0
@@ -77,7 +105,7 @@ def score(report: dict) -> float:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--manifests", required=True, help="comma-separated directories with train.jsonl and val.jsonl")
+    parser.add_argument("--manifests", required=True, help="comma-separated directories with train.jsonl and val.jsonl; dir*N repeats a set N times")
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--warm-start", default=None, help="Smart Turn v3.2 fp32 ONNX")
@@ -89,18 +117,21 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="examples per manifest (smoke runs)")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--seed", type=int, default=20261206)
+    parser.add_argument("--compare-test", default="ami,icsi,smart_turn",
+                        help="test sets for the end-of-run comparison with Smart Turn ('' to skip)")
+    parser.add_argument("--manifest-root", default="training/data/manifests")
     parser.add_argument("--no-start-eval", action="store_true", help="skip validating the starting point (epoch 0)")
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
-    manifests = [Path(m) for m in args.manifests.split(",")]
+    manifests = parse_manifests(args.manifests)
     device = pick_device(args.device)
     train = datasets(manifests, Path(args.data_dir), "train", default_augment, args.limit)
-    val = datasets(manifests, Path(args.data_dir), "val", None, args.limit)
+    vals = val_sets(manifests, Path(args.data_dir), args.limit)
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers, collate_fn=collate,
                         persistent_workers=args.workers > 0, drop_last=len(train) > args.batch)
-    val_loader = DataLoader(val, batch_size=args.batch, num_workers=args.workers, collate_fn=collate)
+    val_loaders = {name: DataLoader(ds, batch_size=args.batch, num_workers=args.workers, collate_fn=collate) for name, ds in vals.items()}
 
     model = CuewiseNet()
     warm = load_smart_turn(model, Path(args.warm_start).expanduser()) if args.warm_start else None
@@ -112,15 +143,16 @@ def main() -> None:
     warmup = max(1, steps // 10)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: min(1.0, (s + 1) / warmup) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / steps))))
 
-    config = {**vars(args), "device": str(device), "train_examples": len(train), "val_examples": len(val),
+    config = {**vars(args), "device": str(device), "train_examples": len(train), "val_examples": sum(map(len, vals.values())),
+              "val_sets": {name: len(ds) for name, ds in vals.items()},
               "warm_start_loaded": len(warm.loaded) if warm else 0, "floor_classes": FLOOR_CLASSES}
     (out / "config.json").write_text(json.dumps(config, indent=2))
     log = open(out / "metrics.jsonl", "a")
     best, step, started = -1.0, 0, time.time()
     if not args.no_start_eval:
-        start = evaluate(model, val_loader, device)
-        log.write(json.dumps({"epoch": 0, "step": 0, "val": start}) + "\n"); log.flush()
-        print(json.dumps({"epoch": 0, "score": round(score(start), 4), "val": start}), flush=True)
+        start = validate(model, val_loaders, device)
+        log.write(json.dumps({"epoch": 0, "step": 0, **start}) + "\n"); log.flush()
+        print(json.dumps({"epoch": 0, **start}), flush=True)
     for epoch in range(1, args.epochs + 1):
         model.train()
         for batch in loader:
@@ -133,14 +165,17 @@ def main() -> None:
             if step % 50 == 0 or step == 1:
                 log.write(json.dumps({"step": step, "epoch": epoch, "loss": float(loss.detach()), **parts,
                                       "elapsed_s": round(time.time() - started)}) + "\n"); log.flush()
-        report = evaluate(model, val_loader, device)
-        log.write(json.dumps({"epoch": epoch, "step": step, "val": report}) + "\n"); log.flush()
+        result = validate(model, val_loaders, device)
+        log.write(json.dumps({"epoch": epoch, "step": step, **result}) + "\n"); log.flush()
         torch.save(model.state_dict(), out / "last.pt")
-        if score(report) > best:
-            best = score(report)
+        if result["score"] > best:
+            best = result["score"]
             torch.save(model.state_dict(), out / "best.pt")
-        print(json.dumps({"epoch": epoch, "score": round(score(report), 4), "val": report}), flush=True)
+        print(json.dumps({"epoch": epoch, **result}), flush=True)
     log.close()
+    if args.compare_test and args.warm_start:
+        from .compare import run_comparison
+        run_comparison(out, "best.pt", args.compare_test, "test", args.manifest_root, device, args.workers)
     print(run_report.markdown(run_report.write(out)), flush=True)
 
 

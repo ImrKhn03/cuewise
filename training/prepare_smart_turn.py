@@ -36,6 +36,7 @@ from corpus import DATA_DIR
 REPO = "pipecat-ai/smart-turn-data-v3.2-{split}"
 OUT = DATA_DIR / "smart_turn"
 LANG = "eng"
+ROW_GROUP = 8
 
 
 def list_shards(split: str) -> list[tuple[str, int]]:
@@ -58,7 +59,8 @@ def import_shard(split: str, path: str, raw_dir: Path) -> Path:
     try:
         table = pq.read_table(shard)
         out.parent.mkdir(parents=True, exist_ok=True)
-        pq.write_table(table.filter(pc.equal(table["language"], LANG)), out)
+        # Small row groups: training reads single clips in shuffled order (model/data.py read_parquet_clip).
+        pq.write_table(table.filter(pc.equal(table["language"], LANG)), out, row_group_size=ROW_GROUP)
     finally:
         shard.unlink(missing_ok=True)
     return out

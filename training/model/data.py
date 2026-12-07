@@ -1,6 +1,7 @@
 """Training examples from the M1 manifests (`training/corpus.py` records).
 
-Each record names an audio file (WAV or FLAC), a window [audio_start, audio_end] ending at the decision point,
+Each record names an audio file (WAV or FLAC) and a window [audio_start, audio_end] ending at the decision point,
+or, for Smart Turn data, a parquet file and row whose whole clip ends at the decision point;
 and labels. The speaker's own headset track is used when it is on disk (`ihm_path`, or `ihm_source` once
 downloaded); otherwise the room mix (`audio_path`). The window is read, augmented, left-padded to 8 s and turned
 into the same log-mel features the runtime computes (`cuewise._whisper_features`).
@@ -10,8 +11,11 @@ left out by default, as M1's DATA.md recommends for end_of_turn / will_continue 
 """
 from __future__ import annotations
 
+import io
 import json
 import math
+import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
@@ -41,6 +45,37 @@ def read_window(path: Path, start: float, end: float, channel: int | None = None
     audio = frames[:, channel or 0]
     lead = max(0, int(round(-start * RATE)))
     return np.concatenate([np.zeros(lead, np.float32), audio]) if lead else audio
+
+
+@lru_cache(maxsize=64)
+def _parquet_index(path: str, pid: int):
+    """Open file and row-group start rows, per process (DataLoader workers must not share file handles)."""
+    import pyarrow.parquet as pq
+    handle = pq.ParquetFile(path)
+    sizes = [handle.metadata.row_group(i).num_rows for i in range(handle.num_row_groups)]
+    return handle, np.concatenate([[0], np.cumsum(sizes)])
+
+
+@lru_cache(maxsize=8)
+def _row_group(path: str, pid: int, group: int):
+    return _parquet_index(path, pid)[0].read_row_group(group, columns=["audio"]).column("audio")
+
+
+def read_parquet_clip(path: Path, row: int) -> np.ndarray:
+    """Float32 mono samples of one clip stored Hugging Face style (struct of encoded bytes) in a parquet file.
+
+    Reads only the row group holding the clip, so shuffled access is cheap when files have small row groups
+    (`prepare_smart_turn.py` writes 8 rows per group)."""
+    pid = os.getpid()
+    _, starts = _parquet_index(str(path), pid)
+    group = int(np.searchsorted(starts, row, side="right") - 1)
+    if not 0 <= row < starts[-1]:
+        raise IndexError(f"{path}: row {row} out of range")
+    data = _row_group(str(path), pid, group)[row - int(starts[group])].as_py()["bytes"]
+    audio, rate = sf.read(io.BytesIO(data), dtype="float32", always_2d=True)
+    if rate != RATE:
+        raise ValueError(f"{path} row {row}: expected 16 kHz audio, got {rate} Hz")
+    return audio[:, 0]
 
 
 def left_pad(audio: np.ndarray) -> np.ndarray:
@@ -80,6 +115,8 @@ class PauseDataset(Dataset):
         return self.data_dir / record["audio_path"]
 
     def audio(self, record: dict) -> np.ndarray:
+        if record.get("audio_row") is not None:  # Smart Turn clips: whole clip, ending at the decision point
+            return read_parquet_clip(self.data_dir / record["audio_path"], int(record["audio_row"]))
         return read_window(self.source(record), record["audio_start"], record["audio_end"])
 
     def __getitem__(self, index: int) -> dict:
@@ -94,4 +131,4 @@ class PauseDataset(Dataset):
                 "id": record.get("id", str(index))}
 
 
-__all__ = ["FLOOR_CLASSES", "IGNORE", "PauseDataset", "clean", "labels", "left_pad", "read_window"]
+__all__ = ["FLOOR_CLASSES", "IGNORE", "PauseDataset", "clean", "labels", "left_pad", "read_parquet_clip", "read_window"]
