@@ -5,3 +5,4 @@ __pycache__/
 training/data/
 *.onnx
 dist/
+runs/

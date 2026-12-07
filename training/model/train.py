@@ -5,7 +5,8 @@
         --warm-start ~/.cache/cuewise/smart-turn-v3.2-gpu.onnx --out runs/v0
 
 Each manifest directory holds train.jsonl and val.jsonl. Writes best.pt / last.pt (state dicts),
-metrics.jsonl (training and validation numbers) and config.json to --out.
+metrics.jsonl (training and validation numbers; epoch 0 is the starting point before training), config.json,
+and report.md / report.json (see `model.report`) to --out.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import numpy as np
 import torch
 from torch.utils.data import ConcatDataset, DataLoader
 
+from . import report as run_report
 from .augment import default_augment
 from .data import IGNORE, PauseDataset
 from .losses import cuewise_loss
@@ -87,6 +89,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="examples per manifest (smoke runs)")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--seed", type=int, default=20261206)
+    parser.add_argument("--no-start-eval", action="store_true", help="skip validating the starting point (epoch 0)")
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -114,6 +117,10 @@ def main() -> None:
     (out / "config.json").write_text(json.dumps(config, indent=2))
     log = open(out / "metrics.jsonl", "a")
     best, step, started = -1.0, 0, time.time()
+    if not args.no_start_eval:
+        start = evaluate(model, val_loader, device)
+        log.write(json.dumps({"epoch": 0, "step": 0, "val": start}) + "\n"); log.flush()
+        print(json.dumps({"epoch": 0, "score": round(score(start), 4), "val": start}), flush=True)
     for epoch in range(1, args.epochs + 1):
         model.train()
         for batch in loader:
@@ -124,7 +131,7 @@ def main() -> None:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step(); scheduler.step(); step += 1
             if step % 50 == 0 or step == 1:
-                log.write(json.dumps({"step": step, "epoch": epoch, "loss": float(loss), **parts,
+                log.write(json.dumps({"step": step, "epoch": epoch, "loss": float(loss.detach()), **parts,
                                       "elapsed_s": round(time.time() - started)}) + "\n"); log.flush()
         report = evaluate(model, val_loader, device)
         log.write(json.dumps({"epoch": epoch, "step": step, "val": report}) + "\n"); log.flush()
@@ -133,6 +140,8 @@ def main() -> None:
             best = score(report)
             torch.save(model.state_dict(), out / "best.pt")
         print(json.dumps({"epoch": epoch, "score": round(score(report), 4), "val": report}), flush=True)
+    log.close()
+    print(run_report.markdown(run_report.write(out)), flush=True)
 
 
 if __name__ == "__main__":

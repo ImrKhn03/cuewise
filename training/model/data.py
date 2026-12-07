@@ -1,18 +1,22 @@
 """Training examples from the M1 manifests (`training/corpus.py` records).
 
-Each record names a WAV file (the speaker's own headset track when available), a window [audio_start,
-audio_end] ending at the decision point, and labels. The window is read, augmented, left-padded to 8 s and
-turned into the same log-mel features the runtime computes (`cuewise._whisper_features`).
+Each record names an audio file (WAV or FLAC), a window [audio_start, audio_end] ending at the decision point,
+and labels. The speaker's own headset track is used when it is on disk (`ihm_path`, or `ihm_source` once
+downloaded); otherwise the room mix (`audio_path`). The window is read, augmented, left-padded to 8 s and turned
+into the same log-mel features the runtime computes (`cuewise._whisper_features`).
+
+Pauses that are not "clean" (right after the speaker's own backchannel, or in speech that began in overlap) are
+left out by default, as M1's DATA.md recommends for end_of_turn / will_continue training.
 """
 from __future__ import annotations
 
 import json
 import math
-import wave
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
+import soundfile as sf
 import torch
 from torch.utils.data import Dataset
 
@@ -26,22 +30,25 @@ IGNORE = -100
 
 
 def read_window(path: Path, start: float, end: float, channel: int | None = None) -> np.ndarray:
-    """Float32 mono samples of [start, end] seconds; times before 0 are silence."""
-    with wave.open(str(path), "rb") as w:
-        rate, channels, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
-        if rate != RATE or width != 2:
-            raise ValueError(f"{path}: expected 16 kHz PCM16, got {rate} Hz, {width * 8}-bit")
-        first = max(0, int(round(start * rate)))
-        count = max(0, int(round(end * rate)) - first)
-        w.setpos(min(first, w.getnframes()))
-        pcm = np.frombuffer(w.readframes(count), dtype="<i2").reshape(-1, channels)
-    audio = pcm[:, channel or 0].astype(np.float32) / 32768.0
+    """Float32 mono samples of [start, end] seconds from a WAV or FLAC file; times before 0 are silence."""
+    with sf.SoundFile(str(path)) as f:
+        if f.samplerate != RATE:
+            raise ValueError(f"{path}: expected 16 kHz audio, got {f.samplerate} Hz")
+        first = max(0, int(round(start * RATE)))
+        count = max(0, int(round(end * RATE)) - first)
+        f.seek(min(first, f.frames))
+        frames = f.read(count, dtype="float32", always_2d=True)
+    audio = frames[:, channel or 0]
     lead = max(0, int(round(-start * RATE)))
     return np.concatenate([np.zeros(lead, np.float32), audio]) if lead else audio
 
 
 def left_pad(audio: np.ndarray) -> np.ndarray:
     return audio[-WINDOW:] if len(audio) >= WINDOW else np.pad(audio, (WINDOW - len(audio), 0))
+
+
+def clean(record: dict) -> bool:
+    return not (record.get("event") == "pause" and (record.get("self_bc_like") or record.get("onset_in_overlap")))
 
 
 def labels(record: dict) -> tuple[float, float, int]:
@@ -55,9 +62,10 @@ def labels(record: dict) -> tuple[float, float, int]:
 class PauseDataset(Dataset):
     def __init__(self, manifest: str | Path, data_dir: str | Path,
                  augment: Callable[[np.ndarray, np.random.Generator], np.ndarray] | None = None,
-                 limit: int | None = None, seed: int = 0):
+                 limit: int | None = None, seed: int = 0, clean_only: bool = True):
         with open(manifest) as handle:
-            self.records = [json.loads(line) for line in handle if line.strip()]
+            self.records = [r for r in (json.loads(line) for line in handle if line.strip())
+                            if not clean_only or clean(r)]
         if limit is not None:
             self.records = self.records[:limit]
         self.data_dir, self.augment, self.seed = Path(data_dir), augment, seed
@@ -65,11 +73,14 @@ class PauseDataset(Dataset):
     def __len__(self) -> int:
         return len(self.records)
 
+    def source(self, record: dict) -> Path:
+        for key in ("ihm_path", "ihm_source"):
+            if record.get(key) and (self.data_dir / record[key]).exists():
+                return self.data_dir / record[key]
+        return self.data_dir / record["audio_path"]
+
     def audio(self, record: dict) -> np.ndarray:
-        own = record.get("ihm_path")
-        path = self.data_dir / (own or record["audio_path"])
-        channel = None if own else record.get("audio_channel")
-        return read_window(path, record["audio_start"], record["audio_end"], channel)
+        return read_window(self.source(record), record["audio_start"], record["audio_end"])
 
     def __getitem__(self, index: int) -> dict:
         record = self.records[index]
@@ -83,4 +94,4 @@ class PauseDataset(Dataset):
                 "id": record.get("id", str(index))}
 
 
-__all__ = ["FLOOR_CLASSES", "IGNORE", "PauseDataset", "labels", "left_pad", "read_window"]
+__all__ = ["FLOOR_CLASSES", "IGNORE", "PauseDataset", "clean", "labels", "left_pad", "read_window"]

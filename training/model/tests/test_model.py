@@ -56,7 +56,7 @@ def test_dataset_reads_the_window_ending_at_the_decision_point(tmp_path):
     records = [
         {"id": "p", "event": "pause", "audio_path": "mix.wav", "ihm_path": "s1.wav", "audio_start": -5.0,
          "audio_end": 3.0, "end_of_turn": True, "will_continue": False, "overlap_class": None},
-        {"id": "o", "event": "overlap", "audio_path": "s1.wav", "audio_channel": 0, "ihm_path": None,
+        {"id": "o", "event": "overlap", "audio_path": "s1.wav", "ihm_path": None,
          "audio_start": 0.5, "audio_end": 2.5, "end_of_turn": None, "will_continue": None, "overlap_class": "overlap_other"},
     ]
     (tmp_path / "m.jsonl").write_text("\n".join(json.dumps(r) for r in records))
@@ -66,6 +66,22 @@ def test_dataset_reads_the_window_ending_at_the_decision_point(tmp_path):
     assert float(pause["end_of_turn"]) == 1.0 and float(pause["will_continue"]) == 0.0 and int(pause["floor"]) == IGNORE
     assert math.isnan(float(overlap["end_of_turn"])) and int(overlap["floor"]) == 2
     assert labels({"overlap_class": "barge_in"})[2] == 1
+
+
+def test_flac_own_track_is_preferred_once_downloaded_and_unclean_pauses_are_left_out(tmp_path):
+    import soundfile as sf
+    mix = np.zeros(16000 * 4, np.float32); own = np.full(16000 * 4, 0.25, np.float32)
+    sf.write(tmp_path / "mix.flac", mix, 16000); sf.write(tmp_path / "own.flac", own, 16000)
+    base = {"event": "pause", "audio_path": "mix.flac", "audio_kind": "headset_mix", "ihm_path": None,
+            "audio_start": 1.0, "audio_end": 3.0, "end_of_turn": True, "will_continue": False, "overlap_class": None}
+    rows = [{**base, "id": "own", "ihm_source": "own.flac"},
+            {**base, "id": "mix", "ihm_source": "not-downloaded.flac"},
+            {**base, "id": "unclean", "self_bc_like": True}]
+    (tmp_path / "m.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    ds = PauseDataset(tmp_path / "m.jsonl", tmp_path)
+    assert [r["id"] for r in ds.records] == ["own", "mix"]
+    assert ds.audio(ds.records[0]).mean() == pytest.approx(0.25, abs=1e-3)
+    assert ds.audio(ds.records[1]).mean() == pytest.approx(0.0, abs=1e-6) and len(ds.audio(ds.records[1])) == 32000
 
 
 def test_augmentations_keep_length_and_dtype_except_short_context():
