@@ -62,3 +62,29 @@ def test_parquet_clips_are_read_from_their_own_small_row_group(tmp_path):
     assert pq.ParquetFile(path).num_row_groups == 3
     for row in (0, 7, 8, 19, 13):
         assert abs(read_parquet_clip(path, row).mean() - row / 100) < 1e-3
+
+
+def test_blend_endpoints_are_smart_turn_and_the_trained_model_and_new_heads_stay_trained():
+    import torch
+    from model.blend import blend
+    from model.network import CuewiseNet
+    torch.manual_seed(0); start = CuewiseNet().state_dict()
+    torch.manual_seed(1); trained = CuewiseNet().state_dict()
+    zero, one, half = blend(start, trained, 0.0), blend(start, trained, 1.0), blend(start, trained, 0.5)
+    shared = next(k for k in trained if not k.startswith(("continue_head", "floor_head")) and torch.is_floating_point(trained[k]))
+    new = next(k for k in trained if k.startswith("continue_head"))
+    assert torch.equal(zero[shared], start[shared]) and torch.equal(one[shared], trained[shared])
+    assert torch.allclose(half[shared], (start[shared] + trained[shared]) / 2)
+    assert torch.equal(zero[new], trained[new])
+
+
+def test_eot_bench_clips_are_cut_at_the_decision_point(tmp_path):
+    b = io.BytesIO(); sf.write(b, np.concatenate([np.full(16000, 0.1, np.float32), np.full(16000, 0.3, np.float32)]), 16000, format="FLAC")
+    (tmp_path / "e").mkdir()
+    pq.write_table(pa.table({"audio": [{"bytes": b.getvalue(), "path": "x.flac"}]}), tmp_path / "e" / "v.parquet")
+    row = {"id": "t", "event": "pause", "audio_path": "e/v.parquet", "audio_row": 0, "clip_end": 0.5,
+           "end_of_turn": False, "will_continue": None, "overlap_class": None}
+    (tmp_path / "m.jsonl").write_text(json.dumps(row) + "\n" + json.dumps({**row, "id": "u", "clip_end": None}))
+    ds = PauseDataset(tmp_path / "m.jsonl", tmp_path)
+    cut, whole = ds.audio(ds.records[0]), ds.audio(ds.records[1])
+    assert len(cut) == 8000 and abs(cut.mean() - 0.1) < 1e-3 and len(whole) == 32000

@@ -97,13 +97,17 @@ def labels(record: dict) -> tuple[float, float, int]:
 class PauseDataset(Dataset):
     def __init__(self, manifest: str | Path, data_dir: str | Path,
                  augment: Callable[[np.ndarray, np.random.Generator], np.ndarray] | None = None,
-                 limit: int | None = None, seed: int = 0, clean_only: bool = True):
+                 limit: int | None = None, seed: int = 0, clean_only: bool = True,
+                 complete_corpora: tuple[str, ...] = ()):
+        """complete_corpora: corpora whose end-of-turn label means "the sentence is complete" (Smart Turn's
+        definition); their label trains the complete head instead of end_of_turn."""
         with open(manifest) as handle:
             self.records = [r for r in (json.loads(line) for line in handle if line.strip())
                             if not clean_only or clean(r)]
         if limit is not None:
             self.records = self.records[:limit]
         self.data_dir, self.augment, self.seed = Path(data_dir), augment, seed
+        self.complete_corpora = tuple(complete_corpora)
 
     def __len__(self) -> int:
         return len(self.records)
@@ -115,8 +119,10 @@ class PauseDataset(Dataset):
         return self.data_dir / record["audio_path"]
 
     def audio(self, record: dict) -> np.ndarray:
-        if record.get("audio_row") is not None:  # Smart Turn clips: whole clip, ending at the decision point
-            return read_parquet_clip(self.data_dir / record["audio_path"], int(record["audio_row"]))
+        if record.get("audio_row") is not None:  # parquet clips (Smart Turn, eot-bench): from the start of the clip
+            clip = read_parquet_clip(self.data_dir / record["audio_path"], int(record["audio_row"]))
+            end = record.get("clip_end")  # eot-bench: cut at the decision point inside the turn
+            return clip if end is None else clip[: int(round(end * RATE))]
         return read_window(self.source(record), record["audio_start"], record["audio_end"])
 
     def __getitem__(self, index: int) -> dict:
@@ -126,8 +132,11 @@ class PauseDataset(Dataset):
             audio = self.augment(audio, np.random.default_rng((self.seed, index, torch.initial_seed() % 2**31)))
         features = compute_whisper_log_mel_features(left_pad(audio), do_normalize=True).astype(np.float32)
         end_of_turn, will_continue, floor = labels(record)
+        complete = math.nan
+        if record.get("corpus") in getattr(self, "complete_corpora", ()):  # older pickled datasets lack the field
+            complete, end_of_turn = end_of_turn, math.nan
         return {"input_features": torch.from_numpy(features), "end_of_turn": torch.tensor(end_of_turn),
-                "will_continue": torch.tensor(will_continue), "floor": torch.tensor(floor),
+                "will_continue": torch.tensor(will_continue), "floor": torch.tensor(floor), "complete": torch.tensor(complete),
                 "id": record.get("id", str(index))}
 
 
