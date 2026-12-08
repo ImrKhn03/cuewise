@@ -51,17 +51,19 @@ def parse_manifests(spec: str) -> list[tuple[Path, int]]:
     return out
 
 
-def datasets(manifests: list[tuple[Path, int]], data_dir: Path, split: str, augment, limit: int | None) -> ConcatDataset:
+def datasets(manifests: list[tuple[Path, int]], data_dir: Path, split: str, augment, limit: int | None,
+             complete_corpora: tuple[str, ...] = ()) -> ConcatDataset:
     parts = []
     for path, repeat in manifests:
-        ds = PauseDataset(path / f"{split}.jsonl", data_dir, augment=augment, limit=limit)
+        ds = PauseDataset(path / f"{split}.jsonl", data_dir, augment=augment, limit=limit, complete_corpora=complete_corpora)
         parts += [ds] * repeat
     return ConcatDataset(parts)
 
 
-def val_sets(manifests: list[tuple[Path, int]], data_dir: Path, limit: int | None) -> dict[str, PauseDataset]:
+def val_sets(manifests: list[tuple[Path, int]], data_dir: Path, limit: int | None,
+             complete_corpora: tuple[str, ...] = ()) -> dict[str, PauseDataset]:
     """One validation set per manifest that has one (ICSI has none by design)."""
-    sets = {path.name: PauseDataset(path / "val.jsonl", data_dir, limit=limit) for path, _ in manifests
+    sets = {path.name: PauseDataset(path / "val.jsonl", data_dir, limit=limit, complete_corpora=complete_corpora) for path, _ in manifests
             if (path / "val.jsonl").exists()}
     return {name: ds for name, ds in sets.items() if len(ds)}
 
@@ -69,16 +71,17 @@ def val_sets(manifests: list[tuple[Path, int]], data_dir: Path, limit: int | Non
 @torch.no_grad()
 def evaluate(model: CuewiseNet, loader: DataLoader, device: torch.device) -> dict:
     model.eval()
-    collected = {"end_of_turn": ([], []), "will_continue": ([], []), "floor": ([], [])}
+    binary = ("end_of_turn", "will_continue") + (("complete",) if getattr(model, "complete_head", None) is not None else ())
+    collected = {head: ([], []) for head in (*binary, "floor")}
     for batch in loader:
         outputs = model(batch["input_features"].to(device))
-        for head in ("end_of_turn", "will_continue"):
+        for head in binary:
             collected[head][0].append(torch.sigmoid(outputs[head]).float().cpu().numpy())
             collected[head][1].append(batch[head].numpy())
         collected["floor"][0].append(torch.softmax(outputs["floor"], -1).float().cpu().numpy())
         collected["floor"][1].append(batch["floor"].numpy())
     report = {head: binary_report(np.concatenate(collected[head][0]), np.concatenate(collected[head][1]))
-              for head in ("end_of_turn", "will_continue")}
+              for head in binary}
     probabilities, labels = np.concatenate(collected["floor"][0]), np.concatenate(collected["floor"][1])
     labelled = labels != IGNORE
     if labelled.any():
@@ -99,7 +102,7 @@ def validate(model: CuewiseNet, loaders: dict[str, DataLoader], device: torch.de
 
 
 def score(report: dict) -> float:
-    values = [report[h]["auroc"] for h in ("end_of_turn", "will_continue") if report.get(h, {}).get("auroc") is not None]
+    values = [report[h]["auroc"] for h in ("end_of_turn", "will_continue", "complete") if report.get(h, {}).get("auroc") is not None]
     return float(np.mean(values)) if values else 0.0
 
 
@@ -117,6 +120,9 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="examples per manifest (smoke runs)")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--seed", type=int, default=20261206)
+    parser.add_argument("--complete-from", default="",
+                        help="corpora whose end-of-turn label means 'sentence complete' (e.g. smart_turn): adds the "
+                             "complete head, warm-started from Smart Turn's classifier, and trains it on them")
     parser.add_argument("--compare-test", default="ami,icsi,smart_turn",
                         help="test sets for the end-of-run comparison with Smart Turn ('' to skip)")
     parser.add_argument("--manifest-root", default="training/data/manifests")
@@ -127,13 +133,14 @@ def main() -> None:
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     manifests = parse_manifests(args.manifests)
     device = pick_device(args.device)
-    train = datasets(manifests, Path(args.data_dir), "train", default_augment, args.limit)
-    vals = val_sets(manifests, Path(args.data_dir), args.limit)
+    complete_from = tuple(c for c in args.complete_from.split(",") if c)
+    train = datasets(manifests, Path(args.data_dir), "train", default_augment, args.limit, complete_from)
+    vals = val_sets(manifests, Path(args.data_dir), args.limit, complete_from)
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers, collate_fn=collate,
                         persistent_workers=args.workers > 0, drop_last=len(train) > args.batch)
     val_loaders = {name: DataLoader(ds, batch_size=args.batch, num_workers=args.workers, collate_fn=collate) for name, ds in vals.items()}
 
-    model = CuewiseNet()
+    model = CuewiseNet(complete_head=bool(complete_from))
     warm = load_smart_turn(model, Path(args.warm_start).expanduser()) if args.warm_start else None
     model.to(device)
     base = [p for n, p in model.named_parameters() if not n.startswith(NEW_HEADS)]
@@ -165,9 +172,10 @@ def main() -> None:
             if step % 50 == 0 or step == 1:
                 log.write(json.dumps({"step": step, "epoch": epoch, "loss": float(loss.detach()), **parts,
                                       "elapsed_s": round(time.time() - started)}) + "\n"); log.flush()
+        torch.save(model.state_dict(), out / "last.pt")  # before validating: a validation failure never loses the epoch
+        torch.save(model.state_dict(), out / f"epoch-{epoch}.pt")
         result = validate(model, val_loaders, device)
         log.write(json.dumps({"epoch": epoch, "step": step, **result}) + "\n"); log.flush()
-        torch.save(model.state_dict(), out / "last.pt")
         if result["score"] > best:
             best = result["score"]
             torch.save(model.state_dict(), out / "best.pt")

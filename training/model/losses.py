@@ -16,9 +16,11 @@ def masked_bce(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor | No
 
 def cuewise_loss(outputs: dict[str, torch.Tensor], batch: dict[str, torch.Tensor],
                  weights: dict[str, float] | None = None) -> tuple[torch.Tensor, dict[str, float]]:
-    weights = weights or {"end_of_turn": 1.0, "will_continue": 1.0, "floor": 1.0}
+    weights = weights or {"end_of_turn": 1.0, "will_continue": 1.0, "floor": 1.0, "complete": 1.0}
     parts: dict[str, torch.Tensor] = {}
-    for head in ("end_of_turn", "will_continue"):
+    for head in ("end_of_turn", "will_continue", "complete"):
+        if head not in outputs or head not in batch:
+            continue
         loss = masked_bce(outputs[head], batch[head])
         if loss is not None:
             parts[head] = loss

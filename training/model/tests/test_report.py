@@ -3,6 +3,7 @@ import sys
 import wave
 
 import numpy as np
+import pytest
 
 from model import report
 
@@ -89,6 +90,15 @@ def test_manifest_repeats_and_per_set_validation_pick_the_best_epoch_on_every_se
     assert set(rows[1]["val_sets"]) == {"one", "two"} and "score" in rows[1]
     md = (run / "report.md").read_text()
     assert "## Validation by set" in md and "| 1 | two |" in md
+    # the tools that re-read a run's manifests understand repeats and per-set validation too
+    from model import calibrate, evaluate
+    monkeypatch.setattr(sys, "argv", ["evaluate", "--run", str(run), "--device", "cpu", "--workers", "0"])
+    evaluate.main()
+    assert set(json.loads((run / "start.json").read_text())["val_sets"]) == {"one", "two"}
+    monkeypatch.setattr(sys, "argv", ["calibrate", "--checkpoint", str(run / "best.pt"), "--manifests", config["manifests"],
+                                      "--data-dir", str(tmp_path), "--out", str(run / "calibration.json"), "--device", "cpu"])
+    calibrate.main()
+    assert "end_of_turn" in json.loads((run / "calibration.json").read_text())["temperatures"]
 
 
 def test_report_includes_the_test_comparison_with_a_verdict(tmp_path):
@@ -106,3 +116,29 @@ def test_report_includes_the_test_comparison_with_a_verdict(tmp_path):
     md = report.markdown(report.write(run))
     assert "Test set ami" in md and ": better." in md and "Test set smart_turn" in md and ": worse." in md
     assert "## Test sets vs Smart Turn v3.2" in md
+
+
+def test_each_epoch_is_saved_before_validation(tmp_path, monkeypatch):
+    from model import train
+    audio = (np.sin(np.arange(16000 * 2) / 16000 * 2 * np.pi * 220) * 8000).astype("<i2")
+    with wave.open(str(tmp_path / "a.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(audio.tobytes())
+    (tmp_path / "m").mkdir()
+    rows = "\n".join(json.dumps({"id": str(i), "event": "pause", "audio_path": "a.wav", "ihm_path": None, "audio_start": 0.0,
+                                 "audio_end": 2.0, "end_of_turn": i % 2 == 0, "will_continue": None, "overlap_class": None}) for i in range(2))
+    for split in ("train", "val"):
+        (tmp_path / "m" / f"{split}.jsonl").write_text(rows)
+    calls = {"n": 0}
+    real = train.validate
+    def failing(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 2:  # the epoch-1 validation (call 1 is the starting point)
+            raise RuntimeError("validation failed")
+        return real(*a, **k)
+    monkeypatch.setattr(train, "validate", failing)
+    run = tmp_path / "run"
+    monkeypatch.setattr(sys, "argv", ["train", "--manifests", str(tmp_path / "m"), "--data-dir", str(tmp_path), "--out", str(run),
+                                      "--epochs", "1", "--batch", "2", "--workers", "0", "--device", "cpu"])
+    with pytest.raises(RuntimeError):
+        train.main()
+    assert (run / "last.pt").exists() and (run / "epoch-1.pt").exists()

@@ -20,7 +20,7 @@ import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from torch import nn
 
-from .network import FLOOR_CLASSES, N_FRAMES, N_MELS, CuewiseNet
+from .network import FLOOR_CLASSES, N_FRAMES, N_MELS, CuewiseNet, load_checkpoint
 
 OUTPUTS = ("end_of_turn", "will_continue", "backchannel", "barge_in")
 
@@ -82,8 +82,7 @@ def main() -> None:
     parser.add_argument("--out", required=True)
     parser.add_argument("--calibration", default=None)
     args = parser.parse_args()
-    model = CuewiseNet()
-    model.load_state_dict(torch.load(args.checkpoint, map_location="cpu"))
+    model = load_checkpoint(args.checkpoint)
     temperatures = json.loads(Path(args.calibration).read_text())["temperatures"] if args.calibration else None
     print(json.dumps(export(model, Path(args.out), temperatures), indent=2))
 

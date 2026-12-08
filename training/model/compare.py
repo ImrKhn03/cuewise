@@ -24,7 +24,7 @@ from torch.utils.data import DataLoader
 
 from .data import PauseDataset
 from .metrics import expected_calibration_error
-from .network import CuewiseNet
+from .network import CuewiseNet, load_checkpoint
 from .train import collate, pick_device
 from .warm_start import load_smart_turn
 
@@ -79,7 +79,10 @@ def paired_bootstrap(start: np.ndarray, trained: np.ndarray, labels: np.ndarray,
 
 
 @torch.no_grad()
-def score_set(models: dict, manifest: Path, data_dir: Path, device, batch: int, workers: int) -> tuple[dict, np.ndarray, list[str]]:
+def score_set(models: dict, manifest: Path, data_dir: Path, device, batch: int, workers: int,
+              heads: dict[str, str] | None = None) -> tuple[dict, np.ndarray, list[str]]:
+    """heads: which output each model is scored on (default end_of_turn)."""
+    heads = heads or {}
     ds = PauseDataset(manifest, data_dir)
     keep = [i for i, r in enumerate(ds.records) if r.get("end_of_turn") is not None]
     ds.records = [ds.records[i] for i in keep]
@@ -87,7 +90,7 @@ def score_set(models: dict, manifest: Path, data_dir: Path, device, batch: int, 
     for item in DataLoader(ds, batch_size=batch, num_workers=workers, collate_fn=collate):
         x = item["input_features"].to(device)
         for name, model in models.items():
-            scores[name].append(torch.sigmoid(model(x)["end_of_turn"]).float().cpu().numpy())
+            scores[name].append(torch.sigmoid(model(x)[heads.get(name, "end_of_turn")]).float().cpu().numpy())
     labels = np.array([bool(r["end_of_turn"]) for r in ds.records])
     clusters = [str(r.get("session")) for r in ds.records]
     return {k: np.concatenate(v) for k, v in scores.items()}, labels, clusters
@@ -117,10 +120,12 @@ def markdown(result: dict) -> str:
 
 
 def run_comparison(run: Path, checkpoint: str, sets: str, split: str, manifest_root: str, device, workers: int = 2,
-                   resamples: int = 1000) -> dict:
+                   resamples: int = 1000, tag: str = "") -> dict:
+    """Writes compare-<split><tag>.json/.md; the run report reads the untagged one (best.pt)."""
     config = json.loads((run / "config.json").read_text())
     start = CuewiseNet(); load_smart_turn(start, Path(config["warm_start"]).expanduser())
-    trained = CuewiseNet(); trained.load_state_dict(torch.load(run / checkpoint, map_location="cpu"))
+    trained = load_checkpoint(run / checkpoint)
+    complete_from = {c for c in config.get("complete_from", "").split(",") if c}
     models = {"start": start.to(device).eval(), "trained": trained.to(device).eval()}
     result = {"run": run.name, "checkpoint": checkpoint, "split": split, "sets": {}}
     for name in [s for s in sets.split(",") if s]:
@@ -129,16 +134,19 @@ def run_comparison(run: Path, checkpoint: str, sets: str, split: str, manifest_r
             print(f"skip {name}: {manifest} is missing or empty", flush=True)
             continue
         began = time.time()
-        scores, labels, clusters = score_set(models, manifest, Path(config["data_dir"]), device, config.get("batch", 32), workers)
+        # a set whose label means "sentence complete" is scored on the trained model's complete head
+        head = "complete" if name in complete_from and trained.complete_head is not None else "end_of_turn"
+        scores, labels, clusters = score_set(models, manifest, Path(config["data_dir"]), device, config.get("batch", 32), workers,
+                                             {"trained": head})
         m = {k: metrics(v, labels) for k, v in scores.items()}
         result["sets"][name] = {
             "examples": int(len(labels)), "turn_ends": int(labels.sum()), "seconds": round(time.time() - began), **m,
             "delta": {k: (m["trained"][k] - m["start"][k]) if m["trained"][k] is not None and m["start"][k] is not None else None
                       for k in ("auroc", "false_cutoff@80", "false_cutoff@90", "false_cutoff@95")},
             "ci95": paired_bootstrap(scores["start"], scores["trained"], labels, clusters, resamples)}
-        np.savez_compressed(run / f"compare-{split}-{name}-scores.npz", labels=labels, clusters=np.array(clusters), **scores)
-        (run / f"compare-{split}.json").write_text(json.dumps(result, indent=2))
-        (run / f"compare-{split}.md").write_text(markdown(result))
+        np.savez_compressed(run / f"compare-{split}{tag}-{name}-scores.npz", labels=labels, clusters=np.array(clusters), **scores)
+        (run / f"compare-{split}{tag}.json").write_text(json.dumps(result, indent=2))
+        (run / f"compare-{split}{tag}.md").write_text(markdown(result))
         print(f"{name}: done in {result['sets'][name]['seconds']} s", flush=True)
     from . import report
     report.write(run)

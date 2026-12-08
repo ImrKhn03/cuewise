@@ -4,6 +4,9 @@ Heads (all from the same pooled encoding of the last 8 s of the caller's audio):
 - ``classifier``  -> end_of_turn logit (named as in Smart Turn so its trained head warm-starts this one)
 - ``continue_head`` -> will_continue logit (the caller resumes within 1 s)
 - ``floor_head``  -> 3 logits over FLOOR_CLASSES, used while the agent is speaking
+- ``complete_head`` (optional, v3+) -> "the sentence is complete" logit, warm-started as a copy of Smart Turn's
+  classifier and trained only on single-speaker utterance-ending data, so ``end_of_turn`` can mean "the other
+  person takes the turn" without the two definitions pulling one head in opposite directions
 """
 from __future__ import annotations
 
@@ -30,7 +33,7 @@ def head(hidden: int, out: int) -> nn.Sequential:
 
 
 class CuewiseNet(nn.Module):
-    def __init__(self, config: WhisperConfig | None = None):
+    def __init__(self, config: WhisperConfig | None = None, complete_head: bool = False):
         super().__init__()
         config = config or tiny_config()
         self.encoder = WhisperEncoder(config)
@@ -39,6 +42,7 @@ class CuewiseNet(nn.Module):
         self.classifier = head(hidden, 1)
         self.continue_head = head(hidden, 1)
         self.floor_head = head(hidden, len(FLOOR_CLASSES))
+        self.complete_head = head(hidden, 1) if complete_head else None
 
     def pooled(self, input_features: torch.Tensor) -> torch.Tensor:
         hidden = self.encoder(input_features=input_features).last_hidden_state
@@ -47,6 +51,17 @@ class CuewiseNet(nn.Module):
 
     def forward(self, input_features: torch.Tensor) -> dict[str, torch.Tensor]:
         pooled = self.pooled(input_features)
-        return {"end_of_turn": self.classifier(pooled).squeeze(-1),
-                "will_continue": self.continue_head(pooled).squeeze(-1),
-                "floor": self.floor_head(pooled)}
+        out = {"end_of_turn": self.classifier(pooled).squeeze(-1),
+               "will_continue": self.continue_head(pooled).squeeze(-1),
+               "floor": self.floor_head(pooled)}
+        if self.complete_head is not None:
+            out["complete"] = self.complete_head(pooled).squeeze(-1)
+        return out
+
+
+def load_checkpoint(path) -> CuewiseNet:
+    """A CuewiseNet built to match a saved state dict (with or without the complete head)."""
+    state = torch.load(path, map_location="cpu")
+    model = CuewiseNet(complete_head=any(k.startswith("complete_head.") for k in state))
+    model.load_state_dict(state)
+    return model

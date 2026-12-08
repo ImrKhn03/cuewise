@@ -11,12 +11,12 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import ConcatDataset, DataLoader
 
 from .data import IGNORE
 from .metrics import expected_calibration_error
-from .network import CuewiseNet
-from .train import collate, datasets, pick_device
+from .network import CuewiseNet, load_checkpoint
+from .train import collate, parse_manifests, pick_device, val_sets
 
 GRID = np.exp(np.linspace(np.log(0.25), np.log(4.0), 241))
 
@@ -71,10 +71,9 @@ def main() -> None:
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
     device = pick_device(args.device)
-    model = CuewiseNet()
-    model.load_state_dict(torch.load(args.checkpoint, map_location="cpu"))
+    model = load_checkpoint(args.checkpoint)
     model.to(device)
-    val = datasets([Path(m) for m in args.manifests.split(",")], Path(args.data_dir), "val", None, args.limit)
+    val = ConcatDataset(list(val_sets(parse_manifests(args.manifests), Path(args.data_dir), args.limit).values()))
     data = collect(model, DataLoader(val, batch_size=args.batch, collate_fn=collate), device)
     temperatures = {head: fit_binary(data[head], data[f"y_{head}"]) for head in ("end_of_turn", "will_continue")}
     temperatures["floor"] = fit_multiclass(data["floor"], data["y_floor"])

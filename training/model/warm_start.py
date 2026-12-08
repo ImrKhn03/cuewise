@@ -66,6 +66,11 @@ def load_smart_turn(model: CuewiseNet, onnx_path: str | Path) -> WarmStartReport
         else:
             update[name] = tensor
             report.loaded.append(name)
+    if getattr(model, "complete_head", None) is not None:  # "sentence complete" starts as Smart Turn's own head
+        for name in [n for n in update if n.startswith("classifier.")]:
+            twin = "complete_head." + name.removeprefix("classifier.")
+            update[twin] = update[name].clone()
+            report.loaded.append(twin)
     report.fresh = sorted(set(target) - set(update))
     model.load_state_dict(update, strict=False)
     return report

@@ -44,6 +44,8 @@ def _score(val: dict) -> float | None:
 
 def _summary(val: dict) -> dict:
     eot, cont, floor = val.get("end_of_turn", {}), val.get("will_continue", {}), val.get("floor", {})
+    if eot.get("auroc") is None and (val.get("complete") or {}).get("auroc") is not None:
+        eot = val["complete"]  # a "sentence complete" set: its turn-end column shows the complete head
     return {"eot_auroc": eot.get("auroc"), "eot_false_cutoff": eot.get("false_cutoff_rate"), "eot_ece": eot.get("ece"),
             "continue_auroc": cont.get("auroc"), "floor_accuracy": floor.get("accuracy"),
             "recall_backchannel": floor.get("recall_backchannel"), "recall_barge_in": floor.get("recall_barge_in"),

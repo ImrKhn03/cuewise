@@ -18,8 +18,8 @@ import torch
 from torch.utils.data import DataLoader
 
 from . import report
-from .network import CuewiseNet
-from .train import collate, datasets, evaluate, pick_device
+from .network import CuewiseNet, load_checkpoint
+from .train import collate, parse_manifests, pick_device, val_sets, validate
 from .warm_start import load_smart_turn
 
 
@@ -35,19 +35,21 @@ def main() -> None:
     run = Path(args.run)
     config = json.loads((run / "config.json").read_text())
     torch.manual_seed(config.get("seed", 0))  # same random new heads as the run started with
-    model = CuewiseNet()
+    complete_from = tuple(c for c in config.get("complete_from", "").split(",") if c)
+    model = CuewiseNet(complete_head=bool(complete_from))
     if args.checkpoint:
-        model.load_state_dict(torch.load(run / args.checkpoint, map_location="cpu"))
+        model = load_checkpoint(run / args.checkpoint)
     elif config.get("warm_start"):
         load_smart_turn(model, Path(config["warm_start"]).expanduser())
     device = pick_device(args.device)
     model.to(device)
-    val = datasets([Path(m) for m in config["manifests"].split(",")], Path(config["data_dir"]), "val", None, config.get("limit"))
+    sets = val_sets(parse_manifests(config["manifests"]), Path(config["data_dir"]), config.get("limit"), complete_from)
+    loaders = {name: DataLoader(ds, batch_size=config.get("batch", 32), num_workers=args.workers, collate_fn=collate) for name, ds in sets.items()}
     started = time.time()
-    result = evaluate(model, DataLoader(val, batch_size=config.get("batch", 32), num_workers=args.workers, collate_fn=collate), device)
+    result = validate(model, loaders, device)
     out = run / (args.out or ("start.json" if not args.checkpoint else f"{Path(args.checkpoint).stem}-val.json"))
     out.write_text(json.dumps({"model": args.checkpoint or ("warm start" if config.get("warm_start") else "random"),
-                               "examples": len(val), "seconds": round(time.time() - started), "val": result}, indent=2))
+                               "examples": sum(map(len, sets.values())), "seconds": round(time.time() - started), **result}, indent=2))
     print(report.markdown(report.write(run)))
 
 
