@@ -1,0 +1,18 @@
+# Teach-then-merge pilot (9 Dec 2026): merge the Perit specialist with the TEACHER itself (trained on true labels), as the reference for exp-teach-merge-student.
+# Same start for all runs. The new heads are averaged.
+out = "runs/ws-exp-teach-merge-teacher"
+base = "runs/exp-merge-perit/start.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+fresh_heads = ["continue_head", "floor_head"]
+
+[ingredients.perit]
+checkpoint = "runs/exp-merge-perit/best.pt"
+scale = [0.4, 0.7, 1.0]
+[ingredients.teacher]
+checkpoint = "runs/exp-teach-teacher/best.pt"
+scale = [0.4, 0.6, 0.8, 1.0]
+
+[heads]
+continue_head = "average"
+floor_head = "average"

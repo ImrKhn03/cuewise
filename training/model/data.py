@@ -26,6 +26,7 @@ from torch.utils.data import Dataset
 
 from cuewise._whisper_features import compute_whisper_log_mel_features
 
+from .augment import landline
 from .network import FLOOR_CLASSES
 
 RATE, WINDOW = 16_000, 16_000 * 8
@@ -87,9 +88,10 @@ def clean(record: dict) -> bool:
 
 
 def labels(record: dict) -> tuple[float, float, int]:
-    """(end_of_turn, will_continue, floor class); NaN or IGNORE where a label does not apply."""
+    """(end_of_turn, will_continue, floor class); NaN or IGNORE where a label does not apply. A binary label is
+    true/false, or a probability between 0 and 1 when a teacher model answered it (`model.teach`)."""
     def binary(value):
-        return math.nan if value is None else float(bool(value))
+        return math.nan if value is None else float(value)
     floor = FLOOR_INDEX.get(record.get("overlap_class") or "", IGNORE)
     return binary(record.get("end_of_turn")), binary(record.get("will_continue")), floor
 
@@ -119,11 +121,15 @@ class PauseDataset(Dataset):
         return self.data_dir / record["audio_path"]
 
     def audio(self, record: dict) -> np.ndarray:
+        """The clip that ends at the decision point. `"line": "landline"` in a record plays it through a simulated
+        phone line (validation sets that test phone audio)."""
         if record.get("audio_row") is not None:  # parquet clips (Smart Turn, eot-bench): from the start of the clip
             clip = read_parquet_clip(self.data_dir / record["audio_path"], int(record["audio_row"]))
             end = record.get("clip_end")  # eot-bench: cut at the decision point inside the turn
-            return clip if end is None else clip[: int(round(end * RATE))]
-        return read_window(self.source(record), record["audio_start"], record["audio_end"])
+            clip = clip if end is None else clip[: int(round(end * RATE))]
+        else:
+            clip = read_window(self.source(record), record["audio_start"], record["audio_end"])
+        return landline(clip) if record.get("line") == "landline" else clip
 
     def __getitem__(self, index: int) -> dict:
         record = self.records[index]

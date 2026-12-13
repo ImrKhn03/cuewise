@@ -1,0 +1,19 @@
+# Feasibility test (9 Dec 2026): can two call skills trained in SEPARATE runs be merged as well as one run
+# trained on both? Ingredients: a Perit-only run and an otoSpeech-only run, same start. Compare the chosen
+# build's validation score with exp-joint-wise (one run on both sets). The new heads are averaged.
+out = "runs/ws-exp-merge-linear"
+base = "runs/exp-merge-perit/start.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+fresh_heads = ["continue_head", "floor_head"]
+
+[ingredients.perit]
+checkpoint = "runs/exp-merge-perit/best.pt"
+scale = [0.4, 0.7, 1.0]
+[ingredients.oto]
+checkpoint = "runs/exp-merge-oto/best.pt"
+scale = [0.4, 0.6, 0.8, 1.0]
+
+[heads]
+continue_head = "average"
+floor_head = "average"

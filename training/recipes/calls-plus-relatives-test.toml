@@ -1,0 +1,19 @@
+# The one setting that calls-plus-relatives chose on validation on 9 December 2026 (0.8456 against 0.8388 for the
+# current best, 95% interval of the gain +0.005 to +0.009). This recipe confirms it on the test sets: one look, logged.
+out = "runs/ws-calls-plus-relatives-test"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task,training/data/manifests/perit_phone,training/data/manifests/otospeech_task_phone"
+test_sets = "smart_turn,eot_bench_en,eot_bench_hi"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.7]
+[ingredients.telephony]
+checkpoint = "~/.cache/cuewise/outside/matthiastl_smart-turn-telephony/smart-turn-telephony.onnx"
+source = "https://huggingface.co/matthiastl/smart-turn-telephony at 6daf4933"
+scale = [0.5]
+[ingredients.interview]
+checkpoint = "~/.cache/cuewise/outside/pikaia-ai_smart-turn-v3.2-interview/smart-turn-v3.2-interview.onnx"
+source = "https://huggingface.co/pikaia-ai/smart-turn-v3.2-interview at 3ae0f803"
+scale = [0.5]

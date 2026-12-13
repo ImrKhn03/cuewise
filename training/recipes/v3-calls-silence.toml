@@ -1,0 +1,17 @@
+# The call skill, read the way a voice agent reads it: 0.2 s into the silence (LiveKit's eot-bench score point),
+# not at the instant speech stops. calls: the run behind the current best, trained at the instant speech stops.
+# silence: the same data with each pause read 0.2 s and 0.5 s into its silence.
+out = "runs/ws-v3-calls-silence"
+base = "runs/v4-phone/start.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit_silence,training/data/manifests/otospeech_task_silence"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.0, 0.35, 0.7]
+[ingredients.silence]
+checkpoint = "runs/v3-silence/best.pt"
+scale = [0.0, 0.35, 0.7, 1.0]
+
+[guard]
+smart_turn = 0.985

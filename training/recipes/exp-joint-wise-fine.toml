@@ -1,0 +1,9 @@
+# Follow-up to exp-joint-wise: its best scale (0.5) was the lowest one tried, so look below it.
+out = "runs/ws-exp-joint-wise-fine"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+
+[ingredients.joint]
+checkpoint = "runs/exp-merge-joint/best.pt"
+scale = [0.2, 0.3, 0.4, 0.5]

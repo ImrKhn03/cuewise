@@ -1,0 +1,19 @@
+# Task arithmetic with two skills: what two-person calls taught (v3-pilot) and what meetings taught (v0-ami).
+# A negative meetings scale subtracts the meeting habits (room-mix audio, "someone else spoke" turn ends);
+# a positive one adds them. Validation decides; 0 means the meetings run has nothing to offer the call model.
+out = "runs/ws-calls-and-meetings"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+test_sets = "smart_turn,eot_bench_en,eot_bench_hi"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.6, 0.7, 0.8]
+[ingredients.meetings]
+checkpoint = "runs/v0-ami/best.pt"
+scale = [-0.3, -0.15, 0.0, 0.15, 0.3]
+
+[heads]
+continue_head = "calls"
+floor_head = "calls"

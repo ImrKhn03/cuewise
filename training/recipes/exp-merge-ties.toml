@@ -1,0 +1,18 @@
+# Feasibility test, TIES variant of exp-merge-linear: trim each run's change to its largest entries, let the
+# runs vote on each weight's direction, average the winners, then scale.
+out = "runs/ws-exp-merge-ties"
+base = "runs/exp-merge-perit/start.pt"
+method = "ties"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+fresh_heads = ["continue_head", "floor_head"]
+density = [0.2, 0.5, 1.0]
+lambda = [0.6, 0.8, 1.0, 1.3]
+
+[ingredients.perit]
+checkpoint = "runs/exp-merge-perit/best.pt"
+[ingredients.oto]
+checkpoint = "runs/exp-merge-oto/best.pt"
+
+[heads]
+continue_head = "average"
+floor_head = "average"

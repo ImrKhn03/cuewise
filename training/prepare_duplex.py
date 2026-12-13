@@ -22,12 +22,19 @@ Sources:
     otospeech_task - otoearth/otoSpeech-full-duplex-task-oriented-20h (CC BY 4.0, gated: needs `hf auth login`
              and accepted terms): 58 two-person task sessions, 20 h, stereo 48 kHz WebDataset shards. Speakers recur
              across sessions, so splits are speaker-disjoint groups; redacted segments are masked (terms of use).
+    otospeech_280h - otoearth/otoSpeech-full-duplex-280h (CC BY 4.0, gated): open conversation in the same format,
+             151 shards of about 1.9 h. `--max-shards N` takes the first N; each shard is deleted once converted.
+    open_yap - TheAgenticDataCompany/open-yap-1k (CC BY 4.0), the open sample: 16 conversations between friends,
+             8.9 h, one 48 kHz FLAC per speaker, word-timed transcripts (kept in sessions/ for later text labels).
+             Four pairs of friends: the pair with the fewest hours is validation.
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import multiprocessing
+import re
 import subprocess
 import tarfile
 import urllib.request
@@ -56,7 +63,14 @@ USER_AGENT = "cuewise-data"
 SOURCES = {
     "perit": {"repo": "perit-ai/perit-duplex-support-en", "license": "CC BY 4.0"},
     "otospeech_task": {"repo": "otoearth/otoSpeech-full-duplex-task-oriented-20h", "license": "CC BY 4.0"},
+    "otospeech_280h": {"repo": "otoearth/otoSpeech-full-duplex-280h", "license": "CC BY 4.0"},
+    "open_yap": {"repo": "TheAgenticDataCompany/open-yap-1k", "license": "CC BY 4.0", "val_share": 0.1,
+                 "shards": ("shard-00000.tar", "shard-00001.tar")},
 }
+# A larger set by the same collector can share speakers with a smaller one: its conversations with a speaker of the
+# smaller set's validation split are left out, so that validation voices are never trained on. The two otoSpeech
+# sets give speakers different ids, so a speaker is also recognised by what they wrote about themselves.
+HOLD_OUT_VAL_SPEAKERS_OF = {"otospeech_280h": ("otospeech_task",)}
 VAL_SHARE = 0.15  # of hours, for sources split by speaker groups
 
 
@@ -102,10 +116,10 @@ def fetch_perit(root: Path) -> None:
         print("converted", stem, flush=True)
 
 
-def fetch_otospeech(root: Path, repo: str) -> None:
+def fetch_otospeech(root: Path, repo: str, max_shards: int | None = None) -> None:
     """Stream WebDataset shards one at a time: each session's stereo FLAC -> two 16 kHz tracks, JSON kept."""
     from huggingface_hub import HfApi, hf_hub_download
-    shards = sorted(f for f in HfApi().list_repo_files(repo, repo_type="dataset") if f.startswith("data/") and f.endswith(".tar"))
+    shards = sorted(f for f in HfApi().list_repo_files(repo, repo_type="dataset") if f.startswith("data/") and f.endswith(".tar"))[:max_shards]
     (root / "sessions").mkdir(parents=True, exist_ok=True)
     for shard in shards:
         done = root / "shards_done" / Path(shard).name
@@ -129,6 +143,39 @@ def fetch_otospeech(root: Path, repo: str) -> None:
             tar_path.unlink(missing_ok=True)
         done.parent.mkdir(parents=True, exist_ok=True); done.touch()
         print("converted", shard, flush=True)
+
+
+def convert_open_yap(shard: Path, root: Path) -> list[str]:
+    """One Open Yap shard: each speaker's 48 kHz track -> a 16 kHz mono FLAC (a is channel 0), JSON kept."""
+    (root / "sessions").mkdir(parents=True, exist_ok=True); (root / "audio").mkdir(parents=True, exist_ok=True)
+    done = []
+    with tarfile.open(shard) as tar:
+        for member in tar.getmembers():
+            match = re.fullmatch(r"(conv_[0-9a-z]+)\.(json|a\.flac|b\.flac)", Path(member.name).name)
+            if not match:  # previews, and any name that is not a plain conversation file
+                continue
+            name, kind = match.groups()
+            if kind == "json":
+                (root / "sessions" / f"{name}.json").write_bytes(tar.extractfile(member).read()); done.append(name)
+                continue
+            track = root / "audio" / f"{name}.ch{'ab'.index(kind[0])}.flac"
+            if track.exists():
+                continue
+            tmp = root / "audio" / f"{name}.{kind[0]}.48k.flac"
+            tmp.write_bytes(tar.extractfile(member).read())
+            try:
+                subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(tmp), "-ac", "1", "-ar", str(RATE),
+                                str(track)], check=True)
+            finally:
+                tmp.unlink(missing_ok=True)
+    return done
+
+
+def fetch_open_yap(root: Path) -> None:
+    from huggingface_hub import hf_hub_download
+    for shard in SOURCES["open_yap"]["shards"]:
+        path = hf_hub_download(SOURCES["open_yap"]["repo"], shard, repo_type="dataset", local_dir=root / "raw")
+        print("converted", shard, len(convert_open_yap(Path(path), root)), "conversations", flush=True)
 
 
 # --- voice activity ---------------------------------------------------------------------------------------------
@@ -228,6 +275,7 @@ class Conversation:
     speakers: tuple[str, str] = ("A", "B")  # stable speaker ids where the source has them
     redacted: tuple[tuple[float, float], ...] = ()  # removed audio: labels touching it are masked
     hours: float = 0.0
+    profiles: tuple[dict, dict] = ({}, {})  # what each speaker wrote about themselves (otoSpeech)
 
 
 def perit_conversations(root: Path) -> list[Conversation]:
@@ -250,9 +298,34 @@ def otospeech_conversations(root: Path) -> list[Conversation]:
         by_channel = {s["channel"]: s["speaker_id"] for s in d["speakers"]}
         redacted = tuple((float(r["start"]), float(r["end"])) for r in d.get("redacted_segments") or []
                          if r.get("start") is not None and r.get("end") is not None)
+        profiles = {s["channel"]: s for s in d["speakers"]}
         out.append(Conversation(meta.stem, "", (str(a.relative_to(DATA_DIR)), str(b.relative_to(DATA_DIR))),
-                                (by_channel.get(0, "A"), by_channel.get(1, "B")), redacted, float(d.get("duration", 0)) / 3600))
+                                (by_channel.get(0, "A"), by_channel.get(1, "B")), redacted, float(d.get("duration", 0)) / 3600,
+                                (profiles.get(0, {}), profiles.get(1, {}))))
     return out
+
+
+def open_yap_conversations(root: Path) -> list[Conversation]:
+    out = []
+    for meta in sorted((root / "sessions").glob("*.json")):
+        d = json.loads(meta.read_text())
+        a, b = root / "audio" / f"{meta.stem}.ch0.flac", root / "audio" / f"{meta.stem}.ch1.flac"
+        if a.exists() and b.exists():
+            out.append(Conversation(meta.stem, "", (str(a.relative_to(DATA_DIR)), str(b.relative_to(DATA_DIR))),
+                                    (d["speakers"]["a"]["speaker_id"], d["speakers"]["b"]["speaker_id"]),
+                                    hours=float(d["duration_seconds"]) / 3600))
+    return out
+
+
+def same_person(a: dict, b: dict) -> bool:
+    """Could two self-written profiles be one person? Same gender and the same job or the same personality type,
+    where both wrote one. Deliberately loose: it is used to keep validation voices out of training."""
+    text = lambda profile, key: str(profile.get(key) or "").strip().lower()
+    return text(a, "gender") == text(b, "gender") and any(text(a, key) and text(a, key) == text(b, key) for key in ("job", "mbti"))
+
+
+def without_people(conversations: list[Conversation], held_out: list[dict]) -> list[Conversation]:
+    return [c for c in conversations if not any(same_person(p, h) for p in c.profiles for h in held_out)]
 
 
 def speaker_groups(conversations: list[Conversation]) -> dict[str, str]:
@@ -266,6 +339,16 @@ def speaker_groups(conversations: list[Conversation]) -> dict[str, str]:
     for c in conversations:
         parent[find(c.speakers[0])] = find(c.speakers[1])
     return {c.name: find(c.speakers[0]) for c in conversations}
+
+
+def val_speakers(manifest: Path) -> set[str]:
+    """The speakers of a set's validation split."""
+    with open(manifest) as handle:
+        return {json.loads(line)["speaker_global"] for line in handle if line.strip()}
+
+
+def without_speakers(conversations: list[Conversation], held_out: set[str]) -> list[Conversation]:
+    return [c for c in conversations if not set(c.speakers) & held_out]
 
 
 def choose_val_groups(conversations: list[Conversation], share: float = VAL_SHARE) -> set[str]:
@@ -300,11 +383,23 @@ def label_conversation(conv: Conversation, corpus: str, vad: Silero) -> tuple[li
     return records, dropped, speech
 
 
+_VAD: Silero | None = None
+
+
+def _label(job: tuple[Conversation, str]) -> tuple[list[dict], dict[str, int], dict]:
+    """label_conversation for a worker process, which loads the voice activity model once."""
+    global _VAD
+    _VAD = _VAD or Silero()
+    return label_conversation(job[0], job[1], _VAD)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("source", choices=sorted(SOURCES))
     ap.add_argument("--skip-fetch", action="store_true")
     ap.add_argument("--val-group", default=None, help="group held out for validation (default: the last one)")
+    ap.add_argument("--max-shards", type=int, default=None, help="otoSpeech: fetch only the first N shards")
+    ap.add_argument("--jobs", type=int, default=1, help="conversations labelled at the same time")
     args = ap.parse_args()
     root = DATA_DIR / args.source
     if args.source == "perit":
@@ -314,21 +409,27 @@ def main() -> None:
         val_groups = {args.val_group or sorted({c.group for c in conversations})[-1]}
     else:
         if not args.skip_fetch:
-            fetch_otospeech(root, SOURCES[args.source]["repo"])
-        conversations = otospeech_conversations(root)
+            fetch_open_yap(root) if args.source == "open_yap" else fetch_otospeech(root, SOURCES[args.source]["repo"], args.max_shards)
+        conversations = open_yap_conversations(root) if args.source == "open_yap" else otospeech_conversations(root)
+        for other in HOLD_OUT_VAL_SPEAKERS_OF.get(args.source, ()):
+            ids = val_speakers(DATA_DIR / "manifests" / other / "val.jsonl")
+            people = [p for c in otospeech_conversations(DATA_DIR / other) for i, p in zip(c.speakers, c.profiles) if i in ids]
+            kept = without_people(without_speakers(conversations, ids), people)
+            print(f"left out {len(conversations) - len(kept)} of {len(conversations)} conversations with a validation speaker of {other}", flush=True)
+            conversations = kept
         groups = speaker_groups(conversations)
         for c in conversations:
             c.group = groups[c.name]
-        val_groups = choose_val_groups(conversations)
-    vad = Silero()
+        val_groups = choose_val_groups(conversations, SOURCES[args.source].get("val_share", VAL_SHARE))
     out = DATA_DIR / "manifests" / args.source
     out.mkdir(parents=True, exist_ok=True)
     files = {s: open(out / f"{s}.jsonl", "w") for s in ("train", "val", "test")}
     stats: dict = {"val_groups": sorted(val_groups), "license": SOURCES[args.source]["license"], "conversations": {}, "dropped": {},
                    "counts": {}}
+    jobs = [(conv, args.source) for conv in conversations]
+    pool = multiprocessing.get_context("spawn").Pool(args.jobs) if args.jobs > 1 else None
     try:
-        for conv in conversations:
-            records, dropped, speech = label_conversation(conv, args.source, vad)
+        for conv, (records, dropped, speech) in zip(conversations, pool.imap(_label, jobs) if pool else map(_label, jobs)):
             split = "val" if conv.group in val_groups else "train"
             for r in records:
                 r["split"] = split
@@ -343,6 +444,8 @@ def main() -> None:
     finally:
         for f in files.values():
             f.close()
+        if pool:
+            pool.terminate()
     (out / "stats.json").write_text(json.dumps(stats, indent=2))
     print(json.dumps(stats["counts"], indent=2))
 

@@ -1,0 +1,10 @@
+# Feasibility test, the reference: ONE run trained on Perit and otoSpeech together, kept at several strengths.
+# The merged builds (exp-merge-*) must match this to show that separate runs can replace joint training.
+out = "runs/ws-exp-joint-wise"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+
+[ingredients.joint]
+checkpoint = "runs/exp-merge-joint/best.pt"
+scale = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]

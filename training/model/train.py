@@ -4,7 +4,8 @@
         --manifests training/data/manifests/ami,training/data/manifests/icsi --data-dir training/data \
         --warm-start ~/.cache/cuewise/smart-turn-v3.2-gpu.onnx --out runs/v0
 
-Each manifest directory holds train.jsonl and val.jsonl. Writes best.pt / last.pt (state dicts),
+Each manifest directory holds train.jsonl and val.jsonl. Writes start.pt (the exact weights the run started from:
+the shared base when runs are later combined by `model.merge`), best.pt / last.pt (state dicts),
 metrics.jsonl (training and validation numbers; epoch 0 is the starting point before training), config.json,
 and report.md / report.json (see `model.report`) to --out.
 """
@@ -21,11 +22,11 @@ import torch
 from torch.utils.data import ConcatDataset, DataLoader
 
 from . import report as run_report
-from .augment import default_augment
+from .augment import AUGMENTS
 from .data import IGNORE, PauseDataset
 from .losses import cuewise_loss
-from .metrics import binary_report
-from .network import FLOOR_CLASSES, CuewiseNet
+from .metrics import auroc, binary_report
+from .network import FLOOR_CLASSES, CuewiseNet, net_for
 from .warm_start import load_smart_turn
 
 NEW_HEADS = ("continue_head", "floor_head")
@@ -87,7 +88,10 @@ def evaluate(model: CuewiseNet, loader: DataLoader, device: torch.device) -> dic
     if labelled.any():
         predicted = probabilities[labelled].argmax(-1)
         truth = labels[labelled]
+        two = truth < 2  # backchannel or barge-in: how well does the head rank the barge-ins above the backchannels?
+        stop = probabilities[labelled][two, 1] / (probabilities[labelled][two, :2].sum(-1) + 1e-9)
         report["floor"] = {"n": int(labelled.sum()), "accuracy": float((predicted == truth).mean()),
+                           "auroc_barge_in": auroc(stop, truth[two] == 1),
                            **{f"recall_{name}": float((predicted[truth == i] == i).mean()) if (truth == i).any() else None
                               for i, name in enumerate(FLOOR_CLASSES)}}
     return report
@@ -102,8 +106,28 @@ def validate(model: CuewiseNet, loaders: dict[str, DataLoader], device: torch.de
 
 
 def score(report: dict) -> float:
+    """Mean AUROC of the turn heads the set has labels for. A set with overlap events only has no turn labels: it
+    is scored on how well the floor head tells a barge-in from a backchannel."""
     values = [report[h]["auroc"] for h in ("end_of_turn", "will_continue", "complete") if report.get(h, {}).get("auroc") is not None]
+    if not values and report.get("floor", {}).get("auroc_barge_in") is not None:
+        values = [report["floor"]["auroc_barge_in"]]
     return float(np.mean(values)) if values else 0.0
+
+
+def starting_model(init: str | None, warm_start: str | None, complete_head: bool):
+    """The model a run starts from and the warm-start report (None unless it starts from Smart Turn's weights).
+    `init` is a build we already made: every weight comes from it, the heads too."""
+    if init and warm_start:
+        raise ValueError("--init and --warm-start both name a starting point; give one")
+    if init:
+        state = torch.load(Path(init).expanduser(), map_location="cpu")
+        model = net_for(state)   # the build's own shape: its body size, its window, its heads
+        if complete_head and model.complete_head is None:
+            raise RuntimeError(f"{init} has no complete head, which --complete-from needs")
+        model.load_state_dict(state)
+        return model, None
+    model = CuewiseNet(complete_head=complete_head)
+    return model, (load_smart_turn(model, Path(warm_start).expanduser()) if warm_start else None)
 
 
 def main() -> None:
@@ -112,10 +136,13 @@ def main() -> None:
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--warm-start", default=None, help="Smart Turn v3.2 fp32 ONNX")
+    parser.add_argument("--init", default=None, help="start from a build we already made (a saved state dict) instead of --warm-start")
     parser.add_argument("--epochs", type=int, default=4)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--lr", type=float, default=5e-5, help="encoder, pooling and end-of-turn head")
     parser.add_argument("--head-lr", type=float, default=1e-3, help="new heads")
+    parser.add_argument("--fresh", default="", help="more parts that start untrained and learn at --head-lr, "
+                        "comma-separated (a new body's pool_attention and classifier)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=None, help="examples per manifest (smoke runs)")
     parser.add_argument("--device", default="auto")
@@ -127,6 +154,9 @@ def main() -> None:
                         help="test sets for the end-of-run comparison with Smart Turn ('' to skip)")
     parser.add_argument("--manifest-root", default="training/data/manifests")
     parser.add_argument("--no-start-eval", action="store_true", help="skip validating the starting point (epoch 0)")
+    parser.add_argument("--augment", default="default", choices=sorted(AUGMENTS),
+                        help="training augmentation; 'phone' plays every clip through a random phone line")
+    parser.add_argument("--val-extra", default="", help="more manifest directories, used for validation only")
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -134,17 +164,19 @@ def main() -> None:
     manifests = parse_manifests(args.manifests)
     device = pick_device(args.device)
     complete_from = tuple(c for c in args.complete_from.split(",") if c)
-    train = datasets(manifests, Path(args.data_dir), "train", default_augment, args.limit, complete_from)
-    vals = val_sets(manifests, Path(args.data_dir), args.limit, complete_from)
+    train = datasets(manifests, Path(args.data_dir), "train", AUGMENTS[args.augment], args.limit, complete_from)
+    extra = parse_manifests(args.val_extra) if args.val_extra else []
+    vals = val_sets(manifests + extra, Path(args.data_dir), args.limit, complete_from)
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers, collate_fn=collate,
                         persistent_workers=args.workers > 0, drop_last=len(train) > args.batch)
     val_loaders = {name: DataLoader(ds, batch_size=args.batch, num_workers=args.workers, collate_fn=collate) for name, ds in vals.items()}
 
-    model = CuewiseNet(complete_head=bool(complete_from))
-    warm = load_smart_turn(model, Path(args.warm_start).expanduser()) if args.warm_start else None
+    model, warm = starting_model(args.init, args.warm_start, bool(complete_from))
+    torch.save(model.state_dict(), out / "start.pt")  # new heads included: runs with one seed share this start exactly
     model.to(device)
-    base = [p for n, p in model.named_parameters() if not n.startswith(NEW_HEADS)]
-    heads = [p for n, p in model.named_parameters() if n.startswith(NEW_HEADS)]
+    fresh = NEW_HEADS + tuple(part for part in args.fresh.split(",") if part)
+    base = [p for n, p in model.named_parameters() if not n.startswith(fresh)]
+    heads = [p for n, p in model.named_parameters() if n.startswith(fresh)]
     optimizer = torch.optim.AdamW([{"params": base, "lr": args.lr}, {"params": heads, "lr": args.head_lr}], weight_decay=0.01)
     steps = max(1, args.epochs * len(loader))
     warmup = max(1, steps // 10)

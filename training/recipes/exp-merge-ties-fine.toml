@@ -1,0 +1,17 @@
+# Follow-up to exp-merge-ties: its best setting (density 0.2, lambda 0.6) was at the edge of what was tried.
+out = "runs/ws-exp-merge-ties-fine"
+base = "runs/exp-merge-perit/start.pt"
+method = "ties"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+fresh_heads = ["continue_head", "floor_head"]
+density = [0.1, 0.2, 0.3]
+lambda = [0.4, 0.5, 0.6, 0.7]
+
+[ingredients.perit]
+checkpoint = "runs/exp-merge-perit/best.pt"
+[ingredients.oto]
+checkpoint = "runs/exp-merge-oto/best.pt"
+
+[heads]
+continue_head = "average"
+floor_head = "average"

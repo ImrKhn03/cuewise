@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuewise weight-space harness</title>
+<meta name="claude:search" content="An explainer of the weight-space harness behind the Cuewise turn-detection model: how a model is built from trained weights by arithmetic instead of training, which operations exist, how candidates are judged, and what each one measured. A long reference page with diagrams, tables, commands and a reading list for further research. Also called model merging, task arithmetic or weight-space programming.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: a sticky contents rail beside one reading column; figures and tables may run wider than the text. */
+  --paper: #f5f7f4;
+  --panel: #ffffff;
+  --ink: #17212b;
+  --muted: #5a6672;
+  --line: #d5dbd6;
+  --accent: #0a6c6c;
+  --accent-soft: #dcefec;
+  --flat: #a85a08;
+  --flat-soft: #f6e7d2;
+  --good: #2a7334;
+  --good-soft: #dff0de;
+  --display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0f1518; --panel: #161e22; --ink: #e5ebee; --muted: #9aa8b3; --line: #2b383f;
+    --accent: #54c4c0; --accent-soft: #17393a; --flat: #e3a55a; --flat-soft: #3a2c17; --good: #7cc784; --good-soft: #1b3520;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f1518; --panel: #161e22; --ink: #e5ebee; --muted: #9aa8b3; --line: #2b383f;
+  --accent: #54c4c0; --accent-soft: #17393a; --flat: #e3a55a; --flat-soft: #3a2c17; --good: #7cc784; --good-soft: #1b3520;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--body); }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; max-width: 1120px; margin: 0 auto; padding: 40px 24px 96px; }
+nav { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+nav p { margin: 0 0 10px; font: 500 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: toc; }
+nav li { counter-increment: toc; }
+nav a { color: var(--ink); text-decoration: none; display: flex; gap: 8px; }
+nav a::before { content: counter(toc); font: 500 12px/1.9 var(--mono); color: var(--muted); min-width: 16px; }
+nav a:hover { color: var(--accent); }
+main { min-width: 0; }
+header h1 { font: 700 clamp(30px, 5vw, 44px)/1.08 var(--display); margin: 0 0 14px; text-wrap: balance; letter-spacing: -.01em; }
+header .lede { font-size: 18px; max-width: 64ch; margin: 0 0 10px; }
+header .stamp { font: 400 13px/1.4 var(--mono); color: var(--muted); margin: 0; }
+section { margin-top: 56px; }
+h2 { font: 700 26px/1.15 var(--display); margin: 0 0 14px; text-wrap: balance; }
+h2 .n { font: 500 14px/1 var(--mono); color: var(--accent); margin-right: 10px; vertical-align: 3px; }
+h3 { font: 600 17px/1.3 var(--body); margin: 28px 0 8px; text-wrap: balance; }
+p, ul, ol { max-width: 68ch; }
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 12px; padding-left: 22px; }
+li { margin-bottom: 6px; }
+code { font: 400 .9em var(--mono); background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+pre { font: 400 13px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 0 0 14px; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.c { color: var(--muted); }
+figure { margin: 20px 0 22px; }
+figure .draw { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+figure svg { display: block; max-width: 100%; height: auto; min-width: 520px; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; max-width: 68ch; }
+svg text { font-family: var(--body); fill: currentColor; }
+svg .mono { font-family: var(--mono); }
+svg .box { fill: none; stroke: currentColor; stroke-width: 1.2; }
+svg .hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+svg .dim { opacity: .55; }
+svg .acc { fill: var(--accent); }
+svg .accs { stroke: var(--accent); }
+.wide { overflow-x: auto; margin: 0 0 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 560px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pill { display: inline-block; font: 500 12px/1 var(--mono); padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.flat { background: var(--flat-soft); color: var(--flat); }
+.pill.run { background: var(--accent-soft); color: var(--accent); }
+.ops { display: grid; gap: 14px; }
+.op { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 16px 18px; }
+.op.flatop { border-left-color: var(--flat); }
+.op h3 { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; }
+.op h3 code { font-size: 13px; }
+.op p { margin-bottom: 8px; }
+.op p:last-child, .op pre:last-child { margin-bottom: 0; }
+.op .said { font-size: 14.5px; color: var(--muted); }
+.note { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; background: var(--panel); max-width: 72ch; }
+.note p:last-child { margin-bottom: 0; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 16px 72px; }
+  nav { position: static; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; background: var(--panel); }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#idea">The idea</a></li>
+    <li><a href="#model">The model it edits</a></li>
+    <li><a href="#loop">The loop</a></li>
+    <li><a href="#operations">The operations</a></li>
+    <li><a href="#judging">How a build is judged</a></li>
+    <li><a href="#scoreboard">What each tool delivered</a></li>
+    <li><a href="#tonight">In use on 13 Dec</a></li>
+    <li><a href="#limits">Where it stops</a></li>
+    <li><a href="#research">Reading list</a></li>
+    <li><a href="#commands">Commands</a></li>
+  </ol>
+</nav>
+<main>
+<header>
+  <h1>The Cuewise weight-space harness</h1>
+  <p class="lede">The harness is our own set of tools, in <code>training/model/</code>, for building a turn-detection model out of weights that already exist. It combines, cuts and re-reads trained weights, scores every result on recorded calls, and lets a build near the test set only once.</p>
+  <p class="stamp">State of the repository on 13 Dec 2026. Every number on this page was measured in the project.</p>
+</header>
+
+<section id="idea">
+  <h2><span class="n">1</span>The idea</h2>
+  <p>A trained model is a long list of numbers, its weights. Training changes those numbers slowly, using recordings and a graphics card. Weight-space programming changes them directly: by arithmetic on weights that someone has already trained.</p>
+  <p>It works because every model in a family started from the same weights. What one training run learned is then the difference between its weights and that starting point, and differences can be added, scaled and compared like any other numbers.</p>
+  <p>The harness draws knowledge from three places, and each has its own tools:</p>
+  <ul>
+    <li><strong>Our own trained weights, rearranged.</strong> Merging runs, removing part of a run, cutting the window the model reads.</li>
+    <li><strong>Small heads fitted on a frozen body.</strong> The body stays as it is; a small reader on top learns a new fact from labelled clips in seconds.</li>
+    <li><strong>Other people's open weights.</strong> A published fine-tune of the same network can be merged in. An open model of another shape can be compared, attached, or used as a starting body.</li>
+  </ul>
+  <p>What it cannot do is add knowledge that no weights on the machine hold. That takes recordings and a training run, which the harness also launches and judges by the same rules.</p>
+</section>
+
+<section id="model">
+  <h2><span class="n">2</span>The model it edits</h2>
+  <p>Cuewise has Smart Turn v3's shape: a Whisper-tiny encoder that turns the last 8 seconds of the caller's audio into one summary of 384 numbers, and small heads that each read one answer from that summary. Which part a tool changes decides what it can and cannot break.</p>
+  <figure>
+    <div class="draw">
+    <svg viewBox="0 0 700 300" role="img" aria-label="Audio goes through the body to a summary of 384 numbers, which four groups of heads read. Merging tools change the body; head tools change only the heads.">
+      <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect class="box" x="16" y="100" width="118" height="64" rx="6"/>
+      <text x="75" y="127" text-anchor="middle" font-size="13" font-weight="600">Caller audio</text>
+      <text x="75" y="146" text-anchor="middle" font-size="11.5">last 8 seconds</text>
+      <line x1="134" y1="132" x2="176" y2="132" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+      <rect class="hot" x="178" y="84" width="176" height="96" rx="6"/>
+      <text x="266" y="118" text-anchor="middle" font-size="13" font-weight="600">Body</text>
+      <text x="266" y="137" text-anchor="middle" font-size="11.5">Whisper-tiny encoder + pooling</text>
+      <text x="266" y="155" text-anchor="middle" font-size="11.5">about 8 million weights</text>
+      <line x1="354" y1="132" x2="396" y2="132" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+      <rect class="box" x="398" y="100" width="112" height="64" rx="6"/>
+      <text x="454" y="127" text-anchor="middle" font-size="13" font-weight="600">Summary</text>
+      <text x="454" y="146" text-anchor="middle" font-size="11.5">384 numbers</text>
+      <line x1="510" y1="120" x2="548" y2="44" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+      <line x1="510" y1="128" x2="548" y2="104" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+      <line x1="510" y1="136" x2="548" y2="160" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+      <line x1="510" y1="144" x2="548" y2="220" stroke="currentColor" stroke-width="1.2" marker-end="url(#a4)"/>
+      <rect class="box" x="550" y="24" width="136" height="40" rx="6"/><text x="618" y="49" text-anchor="middle" font-size="12">caller has finished</text>
+      <rect class="box" x="550" y="82" width="136" height="40" rx="6"/><text x="618" y="107" text-anchor="middle" font-size="12">will continue</text>
+      <rect class="box" x="550" y="140" width="136" height="40" rx="6"/><text x="618" y="165" text-anchor="middle" font-size="12">interruption or mm-hm</text>
+      <rect class="box" x="550" y="198" width="136" height="40" rx="6"/><text x="618" y="223" text-anchor="middle" font-size="12">five side skills</text>
+      <line x1="178" y1="262" x2="354" y2="262" class="accs" stroke-width="2"/>
+      <text x="266" y="282" text-anchor="middle" font-size="11.5" class="mono">merge · fit_merge · protect · cut_window</text>
+      <line x1="550" y1="262" x2="686" y2="262" stroke="currentColor" stroke-width="2"/>
+      <text x="618" y="282" text-anchor="middle" font-size="11.5" class="mono">headfit · skills · reseat</text>
+    </svg>
+    </div>
+    <figcaption>Tools under the body change what the model hears. Tools under the heads change only how one answer is read, so every other answer scores exactly as before.</figcaption>
+  </figure>
+  <p>The side skills are language, phone line, noise, speaking rate and sentence complete. A separate small network tells the agent's own echo from the caller. The released v0.8 comes as two files: the whole file reads 8 seconds, the fast file reads the last 4.</p>
+</section>
+
+<section id="loop">
+  <h2><span class="n">3</span>The loop every experiment follows</h2>
+  <p>Each tool is a small command, and the discipline around the commands is what makes the result trustworthy. One experiment runs through six stages.</p>
+  <figure>
+    <div class="draw">
+    <svg viewBox="0 0 700 520" role="img" aria-label="Six stages from top to bottom: ingredients, operation, candidates, guards and validation, one test look, release files. Candidates that fail a guard are rejected and the next one is scored.">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="13">
+        <rect class="box" x="20" y="16" width="250" height="50" rx="6"/>
+        <text x="145" y="38" text-anchor="middle" font-weight="600">Ingredients</text>
+        <text x="145" y="55" text-anchor="middle" font-size="11.5">trained checkpoints, open weights</text>
+        <rect class="hot" x="20" y="102" width="250" height="50" rx="6"/>
+        <text x="145" y="124" text-anchor="middle" font-weight="600">Operation</text>
+        <text x="145" y="141" text-anchor="middle" font-size="11.5">scale, add, elect signs, cut, fit heads</text>
+        <rect class="box" x="20" y="188" width="250" height="50" rx="6"/>
+        <text x="145" y="210" text-anchor="middle" font-weight="600">Candidates</text>
+        <text x="145" y="227" text-anchor="middle" font-size="11.5">one build for each setting tried</text>
+        <rect class="box" x="20" y="274" width="250" height="50" rx="6"/>
+        <text x="145" y="296" text-anchor="middle" font-weight="600">Guards, then validation</text>
+        <text x="145" y="313" text-anchor="middle" font-size="11.5">no language lost; best on recorded calls</text>
+        <rect class="box" x="20" y="360" width="250" height="50" rx="6"/>
+        <text x="145" y="382" text-anchor="middle" font-weight="600">Test set, one look</text>
+        <text x="145" y="399" text-anchor="middle" font-size="11.5">rule written down before the result</text>
+        <rect class="box" x="20" y="446" width="250" height="50" rx="6"/>
+        <text x="145" y="468" text-anchor="middle" font-weight="600">Release files</text>
+        <text x="145" y="485" text-anchor="middle" font-size="11.5">whole file and fast file</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.2">
+        <line x1="145" y1="66" x2="145" y2="100" marker-end="url(#a1)"/>
+        <line x1="145" y1="152" x2="145" y2="186" marker-end="url(#a1)"/>
+        <line x1="145" y1="238" x2="145" y2="272" marker-end="url(#a1)"/>
+        <line x1="145" y1="324" x2="145" y2="358" marker-end="url(#a1)"/>
+        <line x1="145" y1="410" x2="145" y2="444" marker-end="url(#a1)"/>
+        <path d="M270 299 H306 V213 H272" fill="none" marker-end="url(#a1)"/>
+      </g>
+      <g font-size="11.5">
+        <text x="157" y="87">what each run learned = its weights − the start</text>
+        <text x="157" y="173">every setting the recipe lists</text>
+        <text x="157" y="259">score each one</text>
+        <text x="157" y="345">one winner</text>
+        <text x="157" y="431">export</text>
+        <text x="314" y="260">fails a guard: rejected</text>
+      </g>
+      <g font-size="11.5" class="mono dim">
+        <text x="440" y="38">runs/*/best.pt</text>
+        <text x="440" y="55">training/data/outside/</text>
+        <text x="440" y="124">weightspace · merge · fit_merge</text>
+        <text x="440" y="141">protect · reseat · skills · bodies</text>
+        <text x="440" y="218">runs/ws-*/candidates</text>
+        <text x="440" y="296">[guard] in the recipe</text>
+        <text x="440" y="313">replay · live_rule · eot_bench</text>
+        <text x="440" y="390">runs/test-ledger.jsonl</text>
+        <text x="440" y="476">export.py → two ONNX files</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>The grey names on the right are the files and modules that carry out each stage.</figcaption>
+  </figure>
+  <p>Three rules hold for every experiment:</p>
+  <ul>
+    <li><strong>Choose on validation only.</strong> Settings are picked on validation recordings. Where a setting is fitted, it is fitted on one half of the recordings and scored on the other.</li>
+    <li><strong>No language may be lost.</strong> A recipe names a floor for each language set. A candidate below any floor is rejected, however well it scores on calls.</li>
+    <li><strong>One look at the test set.</strong> The rule for the look is written into the ledger before the result exists. The look and its reading are logged next to it.</li>
+  </ul>
+</section>
+
+<section id="operations">
+  <h2><span class="n">4</span>The operations</h2>
+  <p>Ten operations exist today. Each card says what the operation does to the weights, when it is the right tool, and what it measured for Cuewise.</p>
+
+  <div class="ops">
+  <div class="op flatop">
+    <h3>Task vectors: scale, add, average, subtract <code>weightspace.py</code> <span class="pill flat">measured flat for accuracy</span></h3>
+    <p>A task vector is a run's weights minus the weights it started from. Scaling it keeps part of what the run learned. Adding two gives one model with both runs' skills. Averaging several is a model soup. Subtracting one removes what it taught.</p>
+    <figure>
+      <div class="draw">
+      <svg viewBox="0 0 560 250" role="img" aria-label="From the base point, one arrow leads to the call run and one to the phone-line run. The build takes 0.85 of the first arrow and 0.2 of the second.">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        </defs>
+        <line x1="80" y1="200" x2="296" y2="63" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2)" class="dim"/>
+        <line x1="80" y1="200" x2="394" y2="190" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2)" class="dim"/>
+        <line x1="80" y1="200" x2="267" y2="81" class="accs" stroke-width="2.2"/>
+        <line x1="267" y1="81" x2="331" y2="79" class="accs" stroke-width="2.2" stroke-dasharray="5 4"/>
+        <circle cx="80" cy="200" r="5" fill="currentColor"/>
+        <circle cx="300" cy="60" r="5" fill="currentColor" class="dim"/>
+        <circle cx="400" cy="190" r="5" fill="currentColor" class="dim"/>
+        <circle cx="331" cy="79" r="6" class="acc"/>
+        <text x="80" y="224" text-anchor="middle" font-size="12">base: Smart Turn's weights</text>
+        <text x="300" y="44" text-anchor="middle" font-size="12">call run</text>
+        <text x="408" y="212" text-anchor="middle" font-size="12">phone-line run</text>
+        <text x="344" y="98" font-size="12" font-weight="600">build</text>
+        <text x="344" y="116" font-size="11.5" class="mono">base + 0.85 × calls + 0.2 × phone</text>
+      </svg>
+      </div>
+      <figcaption>An example with two runs. The scales are the settings a recipe tries; the v0.7 body came from a recipe of this form.</figcaption>
+    </figure>
+    <p class="said">For Cuewise: blends of our own runs never beat the best single run by a measurable amount. Runs of one lineage learned nearly the same thing, so mixing them moves little.</p>
+  </div>
+
+  <div class="op flatop">
+    <h3>Sign election (TIES) <code>weightspace.ties</code> <span class="pill flat">measured flat</span></h3>
+    <p>When two runs push the same weight in opposite directions, adding them cancels both. TIES keeps only each run's largest changes, lets the weights vote on a direction, and averages only the runs that agree with the vote.</p>
+    <p class="said">Use it when <code>weightspace.interference</code> reports that two task vectors point against each other. Ours mostly did not, so it gave the same result as plain adding.</p>
+  </div>
+
+  <div class="op">
+    <h3>Recipes <code>merge.py</code> <span class="pill good">built v0.7</span></h3>
+    <p>A recipe is a short text file that names the starting weights, the runs to combine, the scales to try, where each head comes from, and the floors no candidate may fall below. The command builds every candidate, scores each on validation, rejects those that break a floor, and records where every ingredient came from.</p>
+<pre><code>out = "runs/ws-v7-final"
+base = "runs/v4-phone/start.pt"        <span class="c"># the weights every ingredient started from</span>
+method = "linear"                      <span class="c"># linear | soup | ties</span>
+
+[ingredients.repaired]
+checkpoint = "runs/v7-repair2/last.pt"
+scale = [0.7, 0.85, 1.0]               <span class="c"># every combination is one candidate</span>
+[ingredients.phone]
+checkpoint = "runs/v4-phone/best.pt"
+scale = [0.0, 0.2, 0.35]
+
+[heads]                                <span class="c"># heads the base never had are copied, not merged</span>
+continue_head = "repaired"
+floor_head = "repaired"
+
+[guard]                                <span class="c"># no language may be lost</span>
+smart_turn = 0.985
+smart_turn_hin = 0.985</code></pre>
+    <p class="said">The recipe is the record. Anyone can rerun it and get the same build, and the report lists the data behind each ingredient.</p>
+  </div>
+
+  <div class="op flatop">
+    <h3>Fitted merge <code>fit_merge.py</code> <span class="pill flat">measured flat</span></h3>
+    <p>A recipe tries a handful of scales, each for the whole network. The fitted merge gives every ingredient one scale per layer and finds those few dozen numbers by gradient descent on labelled pauses. No single weight moves on its own, so the build can only re-balance what the runs already learned.</p>
+    <p class="said">The scales are fitted on one half of the validation recordings and scored on the other half, so the reported number is never from the pauses it was fitted on.</p>
+  </div>
+
+  <div class="op flatop">
+    <h3>Protected merge (Fisher weighting) <code>protect.py</code> <span class="pill flat">not in the release</span></h3>
+    <p>Plain adding moves every weight by the same share of its change, so a skill the new run never practised fades in proportion. Here each weight moves only as far as the new skill needs it and the skills to protect allow. Need and protection are measured as how strongly the loss reacts to that weight on each kind of data.</p>
+    <p class="said">Built to bring call skill in without losing languages. The released build kept languages through a repair run instead.</p>
+  </div>
+
+  <div class="op flatop">
+    <h3>Outside fine-tunes <code>outside.py</code> <span class="pill flat">+0.01, flat</span></h3>
+    <p>Someone else's published fine-tune of the same network becomes an ingredient. Their file names tensors differently, so each tensor is matched to ours by shape and closeness. A file that does not match cleanly is refused, which also proves it belongs to the family. Only the numbers are read; their file is never run.</p>
+    <p class="said">On 9 Dec 2026 two outside Smart Turn fine-tunes were merged in. The validation score rose from 0.837 to 0.846.</p>
+  </div>
+
+  <div class="op">
+    <h3>Window cut and re-seating <code>weightspace.cut_window</code> <code>reseat.py</code> <span class="pill good">2.1 times faster</span></h3>
+    <p>The audio always ends at the right edge of the 8-second input, and each position in time has its own row in a table of 400 rows. Keeping only the last 200 rows gives the same weights reading only the last 4 seconds, at about half the cost. The heads are then fitted again so the cut model answers as the whole model does on the same clips. No labels are used, so nothing drifts toward one data set.</p>
+    <figure>
+      <div class="draw">
+      <svg viewBox="0 0 660 170" role="img" aria-label="The whole file reads 8 seconds in 45 milliseconds. The fast file reads only the last 4 seconds in 20 milliseconds. Both end where the pause starts.">
+        <rect class="box" x="20" y="34" width="500" height="30" rx="4"/>
+        <text x="270" y="54" text-anchor="middle" font-size="12">whole file: 8 s, 400 positions</text>
+        <text x="536" y="54" font-size="12" font-weight="600">45 ms a read</text>
+        <rect class="hot" x="270" y="92" width="250" height="30" rx="4"/>
+        <text x="395" y="112" text-anchor="middle" font-size="12">fast file: last 4 s, 200 positions</text>
+        <text x="536" y="112" font-size="12" font-weight="600">20 ms a read</text>
+        <line x1="520" y1="20" x2="520" y2="136" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="520" y="154" text-anchor="middle" font-size="11.5">the pause starts here</text>
+        <text x="20" y="154" font-size="11.5" class="dim">8 seconds earlier</text>
+      </svg>
+      </div>
+      <figcaption>Smart Turn takes 43 ms for the same read. The turn heads decide from the last 2 to 3 seconds, which is why the cut costs no call accuracy.</figcaption>
+    </figure>
+  </div>
+
+  <div class="op">
+    <h3>Head fitting and side skills <code>headfit.py</code> <code>skills.py</code> <span class="pill good">five skills added</span></h3>
+    <p>The body's summary of every clip is computed once and kept. A small head is then fitted on those summaries in seconds, with the body frozen. A skill added this way cannot change turn detection, because nothing it shares with the turn heads moves.</p>
+    <p class="said">Language (23), phone line, noise, speaking rate and sentence complete were all added this way. Sentence complete scores 94.2% on unseen English clips against Smart Turn's 94.5%.</p>
+  </div>
+
+  <div class="op">
+    <h3>Teaching <code>teach.py</code> <span class="pill run">bridge to training</span></h3>
+    <p>Another model answers on our audio, and those answers replace the labels of a normal training run. The teacher is a black box: only its answers are read, so it can be any network whose licence allows it. The taught run is then an ordinary ingredient for a recipe.</p>
+    <p class="said">This is the route to a large open teacher. It is the first tool on this list that needs a training run.</p>
+  </div>
+
+  <div class="op">
+    <h3>Body comparison and open-body start <code>bodies.py</code> <span class="pill run">new on 13 Dec</span></h3>
+    <p>Any body is frozen and given the same fixed description of each clip and the same small fitted head. The scores then compare what the bodies know, not how well each was tuned. A second function turns a published Whisper file into Cuewise starting weights with a short window.</p>
+    <p class="said">It showed that Whisper base, never trained for turn-taking, already holds as much about call pauses as our call-trained body. Section 7 has the numbers.</p>
+  </div>
+  </div>
+</section>
+
+<section id="judging">
+  <h2><span class="n">5</span>How a build is judged</h2>
+  <p>A build is not judged by a classifier score alone. A voice agent cares about two things: how often it starts talking while the caller was only pausing, and how long the caller waits for a reply. The judging tools replay recorded pauses and measure both.</p>
+  <div class="wide">
+  <table>
+    <thead><tr><th>Tool</th><th>What it replays</th><th>What it reports</th></tr></thead>
+    <tbody>
+      <tr><td><code>replay.py</code></td><td>Every pause of the validation calls, read at 0.2, 0.5, 0.8 and 1.2 s into the silence</td><td>Reply delay against cut-ins, for a fixed wait, Smart Turn and each build</td></tr>
+      <tr><td><code>live_rule.py</code></td><td>The same reads, with our engine's exact asking pattern</td><td>The reply setting that is fastest while cutting in no more often than Smart Turn on every call set</td></tr>
+      <tr><td><code>live_search.py</code></td><td>Many builds through <code>live_rule</code></td><td>A ranking of checkpoints and of arithmetic on them</td></tr>
+      <tr><td><code>eval/eot_bench.py</code></td><td>LiveKit's public benchmark rules, re-implemented</td><td>The four public figures. It reproduces Smart Turn's published row: 46.7% against 46.8%</td></tr>
+      <tr><td><code>eval/pipecat_run.py</code></td><td>Real caller audio through Pipecat's own detector and turn logic</td><td>Cut-ins and reply delay as a Pipecat agent would produce them</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>The reply rule</h3>
+  <p>The model's score alone does not decide when to reply. The runtime adds evidence as the silence goes on:</p>
+<pre><code>reply when   log-odds(caller has finished) + slope × seconds of silence  ≥  level</code></pre>
+  <p>The two numbers, level and slope, live inside the model file. Changing them needs no training, and choosing them correctly halved Cuewise's cut-ins against Smart Turn. Each file carries one pair for hosts that ask again as a pause goes on and one for hosts that ask once, such as Pipecat.</p>
+  <h3>Validation recordings</h3>
+  <div class="wide">
+  <table>
+    <thead><tr><th>Set</th><th>Kind of talk</th><th class="num">Recordings</th><th class="num">Labelled pauses</th></tr></thead>
+    <tbody>
+      <tr><td><code>perit_silence</code></td><td>Role-played support calls</td><td class="num">7</td><td class="num">1,004</td></tr>
+      <tr><td><code>otospeech_task_silence</code></td><td>Task-oriented conversation</td><td class="num">4</td><td class="num">1,538</td></tr>
+      <tr><td><code>open_yap_silence</code></td><td>Conversation between friends</td><td class="num">1</td><td class="num">1,722</td></tr>
+      <tr><td><code>otospeech_280h_silence</code></td><td>Open conversation</td><td class="num">43</td><td class="num">2,269</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The first three sets come from 12 recordings, so small differences on them cannot be trusted. Language floors use Smart Turn's own clips in English and Hindi.</p>
+  <h3>The test ledger</h3>
+  <p><code>runs/test-ledger.jsonl</code> holds one line per look at a test set. A planned line states the rule before the result. A done line adds the numbers and a one-sentence reading.</p>
+<pre><code>{"id": "base-4s-eot-bench", "status": "planned", "chosen_before_results": true,
+ "rule": "Validation gate first ... at least 2.0 points fewer cut-offs than the fast file
+          on the support calls ... If the gate fails there is no test look."}</code></pre>
+</section>
+
+<section id="scoreboard">
+  <h2><span class="n">6</span>What each tool delivered</h2>
+  <div class="wide">
+  <table>
+    <thead><tr><th>Tool</th><th>Result for Cuewise</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Window cut and re-seating</td><td>The fast file reads a pause in 20 ms against Smart Turn's 43 ms, with the same call accuracy</td><td><span class="pill good">delivered</span></td></tr>
+      <tr><td>Reply rule chosen by replay</td><td>Through Pipecat on real English callers: 14.8% cut-ins against 31.7%, at the same average delay</td><td><span class="pill good">delivered</span></td></tr>
+      <tr><td>Head fitting and side skills</td><td>Five skills in the files, with no change to any turn decision</td><td><span class="pill good">delivered</span></td></tr>
+      <tr><td>Recipes</td><td>The v0.7 body: call skill and phone-line skill in one model, languages kept</td><td><span class="pill good">delivered</span></td></tr>
+      <tr><td>Blending our own builds</td><td>No build beat the best single run measurably</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>Single-domain specialists, merged</td><td>No gain over the joint run</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>Fitted layer-by-layer merge</td><td>No gain on held-out halves</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>Outside fine-tunes merged in</td><td>Validation score 0.837 to 0.846</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>A bias or a slope per caller</td><td>No gain</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>Dialogue-timing features</td><td>No gain</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>Refitting turn heads on labels alone</td><td>Worse in the engine</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>Five reply-rule variants</td><td>All within 0.84 to 0.90 s of delay</td><td><span class="pill flat">flat</span></td></tr>
+      <tr><td>turn-1-mini run beside Cuewise</td><td>58.2% cut-ins against 59.4% alone on validation</td><td><span class="pill flat">about 1 point</span></td></tr>
+      <tr><td>Whisper base as the body</td><td>Matches our body untrained. A trained version is running</td><td><span class="pill run">in progress</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The pattern: weight edits delivered speed, reply settings and new skills. Every attempt to get more turn accuracy out of our own weights measured flat. On the public benchmark v0.8 stands at 34.9% false cut-offs against Smart Turn's 46.7%.</p>
+</section>
+
+<section id="tonight">
+  <h2><span class="n">7</span>In use on 13 Dec 2026</h2>
+  <p>The question was where the accuracy limit sits and whether other people's open weights move it. Three open files were downloaded, all under Apache-2.0: OpenAI's Whisper base and Whisper small, and p99lab's turn-1-mini. Krisp's model was ruled out because its terms forbid deriving its weights or training another model from it.</p>
+  <p><code>bodies.py</code> froze each body and fitted the same small head on 10,000 training pauses. The table shows the share of mid-sentence validation pauses cut into when the average reply comes within 300 ms, by the public benchmark's rules. Lower is better.</p>
+  <div class="wide">
+  <table>
+    <thead><tr><th>Body, with the same fitted head</th><th class="num">All four call sets</th><th class="num">Role-played support calls</th></tr></thead>
+    <tbody>
+      <tr><td>Smart Turn's body, never trained on calls</td><td class="num">58.6%</td><td class="num">26.6%</td></tr>
+      <tr><td>Cuewise v0.7 body, trained on calls</td><td class="num">56.3%</td><td class="num">22.1%</td></tr>
+      <tr><td>Whisper base as published, never trained for turn-taking</td><td class="num">56.1%</td><td class="num">18.8%</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>For reference, the heads as shipped score 88.0% for Smart Turn and 59.4% for Cuewise v0.7 on the same pauses. These sets are human-to-human talk and much harder than the public benchmark.</p>
+  <ul>
+    <li><strong>Most of our gain over Smart Turn sits in the head.</strong> A head fitted on Smart Turn's untouched body lands within 2.3 points of our call-trained body.</li>
+    <li><strong>A bigger open body already knows as much.</strong> Whisper base has 20 million encoder weights against our 8 million and was never shown a turn-taking label, yet it leads on the support calls by 3.3 points.</li>
+    <li><strong>Whisper small was not read.</strong> Its 30-second input needs over three hours on this Mac for the same clips.</li>
+  </ul>
+  <p>The step that follows is running now: <code>bodies.start_from</code> turned the Whisper base file into Cuewise starting weights with a 4-second window, and <code>train.py</code> is giving it one pass over 183,000 call and Smart Turn clips. That step is training, not weight arithmetic. The harness supplied the start and holds the rule for its one test look.</p>
+  <div class="note">
+    <p><strong>Not covered by this run.</strong> The clips of Smart Turn's 21 other languages are not on this Mac, so the new body is trained and checked on English and Hindi only. Whisper base is about 2.7 times heavier than our body; an estimate for a 4-second read is 54 ms, not yet measured.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <h2><span class="n">8</span>Where it stops</h2>
+  <ul>
+    <li><strong>It cannot add what no weights hold.</strong> Merging re-balances what the runs learned. If no run heard enough real calls, no merge will.</li>
+    <li><strong>Merging needs a shared start.</strong> Weights of two models are only comparable when both were fine-tuned from the same weights. A model of another shape, such as turn-1-mini or Whisper base, can be attached, compared or used as a new start, but not added in.</li>
+    <li><strong>A fitted head reads; it does not teach.</strong> It can only use what the frozen body already hears.</li>
+    <li><strong>Closed models are out.</strong> Reading or copying weights that a licence protects is not a route, whatever the file format.</li>
+    <li><strong>Validation is thin.</strong> Twelve recordings carry three of the four call sets, so differences under about a point are noise.</li>
+  </ul>
+</section>
+
+<section id="research">
+  <h2><span class="n">9</span>Reading list for your research</h2>
+  <p>Each line names the idea, the paper to search for, and the part of the harness it corresponds to.</p>
+  <div class="wide">
+  <table>
+    <thead><tr><th>Idea</th><th>Paper to look up</th><th>In our harness</th></tr></thead>
+    <tbody>
+      <tr><td>Task vectors: add, scale, negate</td><td>Ilharco et al., "Editing Models with Task Arithmetic", 2023</td><td><code>weightspace.task_vector</code>, <code>combine</code></td></tr>
+      <tr><td>Averaging fine-tuned runs</td><td>Wortsman et al., "Model Soups", 2022</td><td><code>method = "soup"</code></td></tr>
+      <tr><td>Keeping part of a fine-tune to forget less</td><td>Wortsman et al., "Robust Fine-Tuning of Zero-Shot Models" (WiSE-FT), 2022</td><td><code>weightspace.scaled</code></td></tr>
+      <tr><td>Sign election between conflicting runs</td><td>Yadav et al., "TIES-Merging", 2023</td><td><code>weightspace.ties</code></td></tr>
+      <tr><td>Weighting each weight by its importance</td><td>Matena and Raffel, "Merging Models with Fisher-Weighted Averaging", 2022</td><td><code>protect.py</code></td></tr>
+      <tr><td>Learning the merge scales</td><td>Yang et al., "AdaMerging", 2024</td><td><code>fit_merge.py</code></td></tr>
+      <tr><td>Dropping and rescaling changes before merging</td><td>Yu et al., "Language Models are Super Mario" (DARE), 2024</td><td>Not built. Close to <code>weightspace.trim</code></td></tr>
+      <tr><td>Merging by matching layer outputs</td><td>Jin et al., "Dataless Knowledge Fusion by Merging Weights of Language Models" (RegMean), 2023</td><td>Not built</td></tr>
+      <tr><td>Merging models that do not share a start</td><td>Ainsworth et al., "Git Re-Basin", 2023; Stoica et al., "ZipIt!", 2024</td><td>Not built. The open question for models of the same shape</td></tr>
+      <tr><td>Joining two different networks</td><td>Bansal et al., "Revisiting Model Stitching to Compare Neural Representations", 2021</td><td>Not built. The route to attaching a body of another kind</td></tr>
+      <tr><td>Fitting a head before fine-tuning</td><td>Kumar et al., "Fine-Tuning can Distort Pretrained Features and Underperform Out-of-Distribution", 2022</td><td><code>headfit.py</code>, then <code>train.py</code></td></tr>
+      <tr><td>A small model learning from a large one</td><td>Hinton et al., "Distilling the Knowledge in a Neural Network", 2015</td><td><code>teach.py</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The common open tool for merging is <strong>mergekit</strong>, built for language models. Our harness performs the same operations for this small audio network and adds the parts mergekit leaves out: call replay, language floors and the test ledger.</p>
+  <h3>Questions worth your time</h3>
+  <ul>
+    <li><strong>Which open speech encoder gives the most per millisecond on a CPU?</strong> Whisper base is the first candidate measured. Others to compare with <code>bodies.py</code>: Whisper small, distilled Whisper encoders, and encoders built for short audio.</li>
+    <li><strong>How short can the window go once the body is retrained for it?</strong> The heads decide from the last 2 to 3 seconds, and cost falls in step with the window.</li>
+    <li><strong>Can a strong open teacher label our audio?</strong> p99lab's turn-1 is Apache-2.0 and needs a 20 GB graphics card. LiveKit's licence forbids this use of its models.</li>
+    <li><strong>Where can real two-channel call recordings come from?</strong> Support calls are the set on which the bodies differ most.</li>
+  </ul>
+</section>
+
+<section id="commands">
+  <h2><span class="n">10</span>Commands</h2>
+  <p>All commands run from the repository root with <code>PYTHONPATH=training:python</code> and the training environment's Python.</p>
+<pre><code><span class="c"># build a model from a recipe, choose on validation</span>
+python -m model.merge training/recipes/v7-final.toml
+
+<span class="c"># cut the window to 4 s and re-seat the heads</span>
+python -m model.reseat --checkpoint runs/hf-final/best.pt --seconds 4 \
+    --manifests training/data/manifests/perit_silence,training/data/manifests/smart_turn \
+    --sample 8000 --out runs/v0.8/fast.pt
+
+<span class="c"># add a side skill on the frozen body</span>
+python -m model.skills --checkpoint runs/hf-final/best.pt --skill complete --out runs/skills-v0.8 \
+    --manifests training/data/manifests/smart_turn,training/data/manifests/smart_turn_hin
+
+<span class="c"># compare what frozen bodies know</span>
+python -m model.bodies --out runs/bodies-ladder --data-dir training/data \
+    --body "cuewise=runs/hf-final/best.pt" \
+    --body "whisper-base=training/data/outside/whisper-base/model.safetensors" \
+    --train training/data/manifests/perit_silence --val training/data/manifests/perit_silence
+
+<span class="c"># replay recorded pauses and choose the reply rule</span>
+python -m model.replay --sets perit,otospeech_task,open_yap --models best=runs/hf-final/best.pt --out runs/replay
+python -m model.live_rule --replay runs/replay --model best --temperature 1.7411
+
+<span class="c"># score by the public benchmark's rules, and through Pipecat</span>
+python eval/eot_bench.py --manifest training/data/manifests/eot_bench_en/test.jsonl --out run.json \
+    --base "Smart Turn v3.2" --model "Smart Turn v3.2=smart-turn-v3.2" \
+    --model "Cuewise=runs/release-v0.8/cuewise-v0.8.int8.onnx"</code></pre>
+  <p>Each module's opening comment documents its options and what it writes. The tests in <code>training/model/tests/</code> show every operation on inputs small enough to check by hand.</p>
+</section>
+</main>
+</div>
+</body>
+</html>

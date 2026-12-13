@@ -142,3 +142,30 @@ def test_each_epoch_is_saved_before_validation(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         train.main()
     assert (run / "last.pt").exists() and (run / "epoch-1.pt").exists()
+
+
+def test_a_weight_space_build_reports_base_and_chosen_build_per_set_without_epochs(tmp_path):
+    (tmp_path / "config.json").write_text(json.dumps({"manifests": "m/smart_turn,m/perit", "epochs": 1, "batch": 32,
+        "warm_start": "smart-turn.onnx", "trained_on": "m/perit,m/smart_turn",
+        "merge": {"recipe": "calls-wise", "method": "linear", "chosen": "calls×0.7", "settings": {},
+                  "ingredients": {"calls": "runs/v3-pilot/best.pt"}, "heads": {}}}))
+    sets = lambda a, b: {"smart_turn": val(*a), "perit": val(*b)}
+    rows = [{"epoch": 0, "step": 0, "val": val(0.99, 0.01, 0.5), "val_sets": sets((0.99, 0.01, 0.5), (0.78, 0.50, 0.79))},
+            {"epoch": 1, "step": 0, "val": val(0.98, 0.03, 0.9), "val_sets": sets((0.98, 0.03, 0.9), (0.89, 0.25, 0.90))}]
+    (tmp_path / "metrics.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    report.write(tmp_path)
+    md = (tmp_path / "report.md").read_text()
+    assert md.startswith("# Weight-space build report") and "Built without training (linear) from: calls" in md
+    assert "Validation set perit, base → chosen build: end-of-turn AUROC 0.780 → 0.890" in md and "50.0% → 25.0%" in md
+    assert "| Base | perit |" in md and "| Chosen build | perit |" in md and "best epoch" not in md
+
+
+def test_a_run_that_continued_an_earlier_build_says_so(tmp_path):
+    run = make_run(tmp_path)
+    config = json.loads((run / "config.json").read_text())
+    config.update(warm_start=None, warm_start_loaded=0, init="runs/earlier/best.pt")
+    (run / "config.json").write_text(json.dumps(config))
+    report.write(run)
+    md = (run / "report.md").read_text()
+    assert "- Start: the build runs/earlier/best.pt" in md and "vs the build it started from" in md
+    assert "random weights" not in md and "untrained" not in md

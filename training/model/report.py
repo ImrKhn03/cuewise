@@ -100,11 +100,20 @@ def findings(report: dict) -> list[str]:
         lines.append(f"Incomplete: {report['completed_epochs']} of {report['planned_epochs']} epochs evaluated.")
     if best is None:
         return lines + ["No trained epoch was evaluated."]
-    if change is None:
+    if report["config"].get("merge") and report.get("val_sets", {}).get(0) and report["val_sets"].get(1):
+        # a weight-space build: no epochs; say what changed against the base on every validation set
+        for name, after in report["val_sets"][1].items():
+            before = report["val_sets"][0].get(name, {})
+            lines.append(f"Validation set {name}, base → chosen build: end-of-turn AUROC {_f(before.get('eot_auroc'))} → "
+                         f"{_f(after['eot_auroc'])}, false cut-offs at 90% of turn ends caught "
+                         f"{_f(before.get('eot_false_cutoff'), percent=True)} → {_f(after['eot_false_cutoff'], percent=True)}.")
+    elif change is None:
         lines.append("No starting-point evaluation, so improvement over the start is unknown. "
                      "Run `python -m model.evaluate --run <run>` to add it.")
     else:
         who = "Smart Turn v3.2 (the warm start)" if report["start_is_smart_turn"] else "the untrained model"
+        if report["config"].get("init"):
+            who = "the build it started from"
         cut = change["eot_false_cutoff"]
         lines.append(f"End of turn, best epoch ({best}) vs {who} on the same validation set: AUROC "
                      f"{_f(change['eot_auroc'], signed=True)}, false cut-offs at 90% of turn ends caught "
@@ -129,9 +138,12 @@ def findings(report: dict) -> list[str]:
 def markdown(report: dict) -> str:
     c = report["config"]
     hours = f"{report['train_seconds'] / 3600:.1f} h" if report.get("train_seconds") else "–"
+    if c.get("merge"):
+        return _merge_markdown(report)
     out = [f"# Training report: {report['run']}", "",
            f"- Data: {c.get('manifests')} ({c.get('train_examples', '–'):,} train / {c.get('val_examples', '–'):,} validation examples)"
            if isinstance(c.get("train_examples"), int) else f"- Data: {c.get('manifests')}",
+           f"- Start: the build {c['init']}" if c.get("init") else
            f"- Start: {'Smart Turn v3.2 weights' if report['start_is_smart_turn'] else 'random weights'}"
            f" ({c.get('warm_start_loaded', 0)} tensors copied)",
            f"- Settings: {c.get('epochs')} epochs, batch {c.get('batch')}, lr {c.get('lr')} (base) / {c.get('head_lr')} (new heads), "
@@ -164,6 +176,29 @@ def markdown(report: dict) -> str:
         from .compare import markdown as compare_markdown
         body = compare_markdown(report["test_vs_smart_turn"]).split("\n", 2)[2]
         out += ["", "## Test sets vs Smart Turn v3.2 (best checkpoint)", "", body.rstrip()]
+    return "\n".join(out) + "\n"
+
+
+def _merge_markdown(report: dict) -> str:
+    """A model built in weight space (model.merge): no epochs or loss, the base and the chosen build side by side."""
+    merge, rows = report["config"]["merge"], {0: "Base", 1: "Chosen build"}
+    out = [f"# Weight-space build report: {report['run']}", "",
+           f"- Built without training ({merge['method']}) from: " + ", ".join(f"{n} ({p})" for n, p in merge["ingredients"].items()),
+           f"- Chosen on validation: {merge['chosen']}. All candidates: merge.md",
+           f"- Ingredients were trained on: {report['config'].get('trained_on') or 'not recorded'}", "",
+           "## Findings", "", *[f"- {line}" for line in findings(report)], "",
+           "## Validation by set", "",
+           "Base: the starting point with the copied heads. False cut-offs: share of mid-thought pauses scored at or above "
+           "the threshold that catches 90% of real turn ends (lower is better).", "",
+           "| Model | Set | EoT AUROC | False cut-offs @90% | EoT ECE | Continue AUROC |", "|---|---|---|---|---|---|"]
+    for epoch, sets in report["val_sets"].items():
+        for name, s in sets.items():
+            out.append(f"| {rows.get(epoch, epoch)} | {name} | {_f(s['eot_auroc'])} | {_f(s['eot_false_cutoff'], percent=True)} | "
+                       f"{_f(s['eot_ece'])} | {_f(s['continue_auroc'])} |")
+    if report.get("test_vs_smart_turn"):
+        from .compare import markdown as compare_markdown
+        out += ["", "## Test sets vs Smart Turn v3.2 (chosen build)", "",
+                compare_markdown(report["test_vs_smart_turn"]).split("\n", 2)[2].rstrip()]
     return "\n".join(out) + "\n"
 
 

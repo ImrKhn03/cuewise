@@ -198,10 +198,22 @@ to a clean caller channel.
 | Isolated pauses whose first 100 ms is >6 dB quieter than the 200 ms before | 95% | 70% (the mix has more crosstalk) |
 | FLAC size as a share of WAV | 31% | 49% |
 
-**All headset-mix audio is on disk** (downloaded 2026-12-06): 170 AMI meetings
-(99.4 h, 4.5 GB FLAC) and all 75 ICSI meetings (71.7 h, 3.8 GB FLAC). Every manifest
-row in every split has its audio file, and no file is shorter than its annotations.
-The only AMI meeting absent is IB4005, which the split drops for speaker overlap.
+**Audio on disk now (checked 2026-12-12): evaluation splits only.** All headset-mix
+audio was downloaded on 2026-12-06: 170 AMI meetings (99.4 h, 4.5 GB FLAC) and all 75
+ICSI meetings (71.7 h, 3.8 GB FLAC), every file verified. On 2026-12-08 the training
+audio was deleted to free disk. What remains:
+
+| Manifest | Meetings with audio | Rows with audio |
+|---|---|---|
+| AMI train | 0 / 135 | 0 / 114,749 |
+| AMI val | 18 / 18 | 13,737 / 13,737 |
+| AMI test | 15 / 15 | 12,395 / 12,395 |
+| ICSI train | 0 / 60 | 0 / 142,094 |
+| ICSI test | 11 / 11 | 24,302 / 24,302 |
+
+To restore the training audio (~8 GB of FLAC, about 40 minutes), rerun
+`hf_mirror_fetch.py` below; it skips files already present. The only AMI meeting the
+splits never use is IB4005, dropped for speaker overlap.
 
 The Edinburgh server gave about 200 KB/s with intermittent HTTP 503s (1–2 days for
 the set), so the audio came from Hugging Face mirrors, both CC BY 4.0 and not gated:
@@ -290,3 +302,7 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python pytest p
 
 Homebrew Python 3.14 on this machine ships a broken `pyexpat`, so use the uv-managed
 3.13 above.
+
+**12 Dec 2026, disk:** `data/smart_turn_others/` (2.8 GB, the 21-language sample: 19,410 train + 982 val clips) was
+deleted to free disk; its manifests remain. Restore with `prepare_smart_turn.py --others-share <s>` (clips are sampled
+by a hash of their id, so the same share gives the same clips; check the counts in its stats.json match).

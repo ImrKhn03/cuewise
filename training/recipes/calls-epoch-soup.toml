@@ -1,0 +1,19 @@
+# Model soup of the call run's three epochs (their average), then scaled back towards Smart Turn.
+# Averaging checkpoints from one run is usually steadier than picking a single epoch.
+out = "runs/ws-calls-epoch-soup"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "soup"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+test_sets = "smart_turn,eot_bench_en,eot_bench_hi"
+lambda = [0.6, 0.7, 0.8, 0.9, 1.0]
+
+[ingredients.epoch1]
+checkpoint = "runs/v3-pilot/epoch-1.pt"
+[ingredients.epoch2]
+checkpoint = "runs/v3-pilot/epoch-2.pt"
+[ingredients.epoch3]
+checkpoint = "runs/v3-pilot/epoch-3.pt"
+
+[heads]
+continue_head = "epoch3"
+floor_head = "epoch3"

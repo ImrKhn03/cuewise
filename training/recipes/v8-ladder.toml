@@ -1,0 +1,16 @@
+# v0.8 candidate: the adopted v0.7 build, trained once more on pauses read 0.2 to 2 s into the silence (the
+# "ladder": an agent that keeps listening reads the model again and again while the silence grows), then mixed back
+# toward v0.7. Validation chooses the amount; the guard rails keep every language.
+out = "runs/ws-v8-ladder"
+base = "runs/hf-final/best.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/smart_turn_hin,training/data/manifests/smart_turn_others,training/data/manifests/perit_ladder,training/data/manifests/otospeech_task_ladder,training/data/manifests/open_yap_ladder,training/data/manifests/otospeech_280h_held_ladder,training/data/manifests/perit_silence_g723"
+
+[ingredients.ladder]
+checkpoint = "runs/v8-ladder/last.pt"   # one epoch: the weights after it
+scale = [0.4, 0.6, 0.8, 1.0]
+
+[guard]            # no language may be lost: v0.7 scores 0.990, 0.995 and 0.987 on these
+smart_turn = 0.985
+smart_turn_hin = 0.985
+smart_turn_others = 0.985

@@ -1,0 +1,19 @@
+# Does a phone-line specialist make the best model better on phone lines without hurting ordinary audio?
+#   calls: the call run behind the current best (the best is calls at 0.7)
+#   phone: the same kind of run with every training clip played through a random simulated phone line
+# Validation: the three standard sets, and the two call sets through two real codecs that training never used
+# (G.723.1 and narrowband Opus). The simulated landline sets are in the phone run's own report.
+out = "runs/ws-v4-calls-plus-phone"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task,training/data/manifests/perit_g723,training/data/manifests/otospeech_task_g723,training/data/manifests/perit_opus8k,training/data/manifests/otospeech_task_opus8k"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.35, 0.5, 0.7]
+[ingredients.phone]
+checkpoint = "runs/v4-phone/best.pt"
+scale = [0.0, 0.2, 0.35, 0.5]
+
+[guard]            # the current best scores 0.988 on Smart Turn's clips; a build may not fall below this
+smart_turn = 0.985

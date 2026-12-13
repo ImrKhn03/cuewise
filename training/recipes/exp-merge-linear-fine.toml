@@ -1,0 +1,17 @@
+# Follow-up to exp-merge-linear: its best scales (0.4 and 0.4) were the lowest ones tried, so look below them.
+out = "runs/ws-exp-merge-linear-fine"
+base = "runs/exp-merge-perit/start.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+fresh_heads = ["continue_head", "floor_head"]
+
+[ingredients.perit]
+checkpoint = "runs/exp-merge-perit/best.pt"
+scale = [0.2, 0.3, 0.4, 0.5]
+[ingredients.oto]
+checkpoint = "runs/exp-merge-oto/best.pt"
+scale = [0.2, 0.3, 0.4]
+
+[heads]
+continue_head = "average"
+floor_head = "average"

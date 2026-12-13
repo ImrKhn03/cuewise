@@ -1,0 +1,18 @@
+# Does a floor specialist (overlaps read 0.3 to 1.2 s after the caller starts) improve the interruption skill of
+# the best model without hurting its turn skill? floor_dense and open_yap_floor (labels confirmed by transcript)
+# are scored on barge-in against backchannel.
+# The base is a run's start.pt (Smart Turn's weights plus the shared random heads), so heads are merged too.
+out = "runs/ws-v5-calls-plus-floor"
+base = "runs/v4-phone/start.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task,training/data/manifests/floor_dense,training/data/manifests/open_yap_floor"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.7, 1.0]
+[ingredients.floor]
+checkpoint = "runs/v5-floor/best.pt"
+scale = [0.0, 0.3, 0.5, 0.7, 1.0]
+
+[guard]
+smart_turn = 0.985

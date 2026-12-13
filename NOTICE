@@ -14,6 +14,17 @@ It includes or is derived from third-party work:
   BSD 2-Clause License. It is downloaded from its original source as a stand-in and is not part of
   Cuewise's own weights. Cuewise weights fine-tuned from it will keep this notice.
 
+Training and evaluation data. No audio is redistributed with Cuewise; the weights are trained on, and
+measured with, these public datasets, each under the Creative Commons Attribution 4.0 licence (CC BY 4.0):
+
+- Smart Turn data v3.2 (pipecat-ai/smart-turn-data-v3.2-train and -test), by Daily / Pipecat.
+- Perit Duplex Support EN (perit-ai/perit-duplex-support-en), by Perit AI.
+- otoSpeech full-duplex task-oriented 20h and otoSpeech full-duplex 280h
+  (otoearth/otoSpeech-full-duplex-task-oriented-20h, otoearth/otoSpeech-full-duplex-280h), by oto.
+- Open Yap 1K, open sample (TheAgenticDataCompany/open-yap-1k), by The Agentic Data Company.
+- eot-bench-data (livekit/eot-bench-data), by LiveKit: used for testing only.
+- AMI Meeting Corpus and ICSI Meeting Corpus: used in earlier experiments and for testing only.
+
 BSD 2-Clause License (Pipecat / Smart Turn):
 
   Redistribution and use in source and binary forms, with or without modification, are permitted provided

@@ -1,0 +1,28 @@
+# The final build of the pause model.
+#   repaired: the call run on all two-person data (v6-calls), trained a little further on the calls together with
+#             Smart Turn's clips in all 23 languages (English, Hindi, a sample of 21 others). The call run was
+#             anchored on English only and wore the other languages away; this run brings them back.
+#   phone:    the phone-line specialist (every training clip through a random simulated phone line).
+# Validation: Smart Turn's clips in English, Hindi and the 21 other languages, the three call sets read 0.2 s into
+# the silence, and the Perit calls through two real codecs that training never used (G.723.1, narrowband Opus).
+out = "runs/ws-v7-final"
+base = "runs/v4-phone/start.pt"
+method = "linear"
+fresh_heads = ["continue_head", "floor_head"]   # copied whole from one run (below) instead of merged
+validate = "training/data/manifests/smart_turn,training/data/manifests/smart_turn_hin,training/data/manifests/smart_turn_others,training/data/manifests/perit_silence,training/data/manifests/otospeech_task_silence,training/data/manifests/open_yap_silence,training/data/manifests/perit_silence_g723,training/data/manifests/perit_silence_opus8k"
+
+[ingredients.repaired]
+checkpoint = "runs/v7-repair2/last.pt"   # one epoch: the weights after it
+scale = [0.7, 0.85, 1.0]
+[ingredients.phone]
+checkpoint = "runs/v4-phone/best.pt"
+scale = [0.0, 0.2, 0.35]
+
+[heads]            # the phone run's new heads were trained on other decision points; the repaired run's are kept
+continue_head = "repaired"
+floor_head = "repaired"
+
+[guard]            # no language may be lost: the base scores 0.997, 0.996 and 0.995 on these
+smart_turn = 0.985
+smart_turn_hin = 0.985
+smart_turn_others = 0.985

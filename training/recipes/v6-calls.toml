@@ -1,0 +1,20 @@
+# The call skill retrained on all two-person data on disk (Perit, otoSpeech Task, 40 shards of otoSpeech 280h,
+# the Open Yap sample), with every pause read 0.2 s into its silence (0.5 s too for the smaller sets).
+#   calls6: that run.  calls3: the run behind the current best (the best is calls3 at 0.7, read at the instant
+#   speech stops). Validation sets are read 0.2 s into the silence, as LiveKit's eot-bench scores a model.
+# Both runs were anchored on Smart Turn's English clips only, and Smart Turn knows 23 languages: its Hindi clips
+# and a sample of its 21 other languages are validated here, so the table shows what each candidate costs them.
+out = "runs/ws-v6-calls"
+base = "runs/v4-phone/start.pt"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit_silence,training/data/manifests/otospeech_task_silence,training/data/manifests/open_yap_silence,training/data/manifests/smart_turn_hin,training/data/manifests/smart_turn_others"
+
+[ingredients.calls6]
+checkpoint = "runs/v6-calls/best.pt"
+scale = [0.0, 0.5, 0.7, 1.0]
+[ingredients.calls3]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.0, 0.35, 0.7]
+
+[guard]
+smart_turn = 0.985

@@ -75,3 +75,51 @@ def test_speaker_groups_keep_shared_speakers_together_and_validation_takes_small
     val = D.choose_val_groups(convs, share=0.15)
     # smallest first until 15% of 2.6 h (0.39 h) is covered: 0.2 h is not enough, 0.2 + 0.4 h is; never the biggest group
     assert val == {groups["s4"], groups["s3"]}
+
+
+def test_conversations_with_another_sets_validation_speaker_are_left_out(tmp_path):
+    (tmp_path / "val.jsonl").write_text('{"speaker_global": "s1"}\n{"speaker_global": "s2"}\n{"speaker_global": "s1"}\n')
+    held_out = D.val_speakers(tmp_path / "val.jsonl")
+    assert held_out == {"s1", "s2"}
+    conversations = [D.Conversation("a", "", ("a0", "a1"), ("s1", "s9")), D.Conversation("b", "", ("b0", "b1"), ("s7", "s8")),
+                     D.Conversation("c", "", ("c0", "c1"), ("s8", "s2"))]
+    assert [c.name for c in D.without_speakers(conversations, held_out)] == ["b"]
+
+
+def test_a_speaker_is_recognised_across_sets_by_gender_with_job_or_personality_type():
+    val = {"gender": "Female", "job": "Freelancer", "mbti": "ENFP"}
+    assert D.same_person({"gender": "female", "job": " freelancer ", "mbti": ""}, val)
+    assert D.same_person({"gender": "female", "job": "Nurse", "mbti": "enfp"}, val)
+    assert not D.same_person({"gender": "male", "job": "Freelancer", "mbti": "ENFP"}, val)
+    assert not D.same_person({"gender": "female", "job": "", "mbti": ""}, {"gender": "female", "job": "", "mbti": ""})
+    conversations = [D.Conversation("a", "", ("a0", "a1"), profiles=({"gender": "female", "job": "freelancer"}, {})),
+                     D.Conversation("b", "", ("b0", "b1"), profiles=({"gender": "male", "job": "Driver"}, {"gender": "female"}))]
+    assert [c.name for c in D.without_people(conversations, [val])] == ["b"]
+
+
+def test_an_open_yap_shard_becomes_one_16_khz_track_per_speaker_and_skips_everything_else(tmp_path, monkeypatch):
+    import io, json, tarfile
+    import soundfile as sf
+    tone = lambda hz: (0.3 * np.sin(2 * np.pi * hz * np.arange(48000) / 48000)).astype(np.float32)
+    def add(tar, name, data):
+        info = tarfile.TarInfo(name); info.size = len(data); tar.addfile(info, io.BytesIO(data))
+    def flac(audio):
+        buffer = io.BytesIO(); sf.write(buffer, audio, 48000, format="FLAC"); return buffer.getvalue()
+    meta = {"conversation_id": "conv_0a1b", "duration_seconds": 1.0,
+            "speakers": {"a": {"speaker_id": "spk_1"}, "b": {"speaker_id": "spk_2"}}}
+    shard = tmp_path / "shard.tar"
+    with tarfile.open(shard, "w") as tar:
+        add(tar, "conv_0a1b.preview.mp3", b"not audio")
+        add(tar, "../conv_0a1b.a.flac", flac(tone(440)))
+        add(tar, "conv_0a1b.b.flac", flac(tone(880)))
+        add(tar, "conv_0a1b.json", json.dumps(meta).encode())
+        add(tar, "../../evil.json", b"{}")
+    monkeypatch.setattr(D, "DATA_DIR", tmp_path)
+    root = tmp_path / "open_yap"
+    assert D.convert_open_yap(shard, root) == ["conv_0a1b"]
+    assert sorted(f.name for f in root.rglob("*") if f.is_file()) == ["conv_0a1b.ch0.flac", "conv_0a1b.ch1.flac", "conv_0a1b.json"]
+    audio, rate = sf.read(root / "audio" / "conv_0a1b.ch1.flac")
+    assert rate == 16000 and len(audio) == 16000 and np.argmax(np.abs(np.fft.rfft(audio))) == 880
+    (conv,) = D.open_yap_conversations(root)
+    assert conv.speakers == ("spk_1", "spk_2") and conv.tracks == ("open_yap/audio/conv_0a1b.ch0.flac", "open_yap/audio/conv_0a1b.ch1.flac")
+    assert abs(conv.hours - 1 / 3600) < 1e-9

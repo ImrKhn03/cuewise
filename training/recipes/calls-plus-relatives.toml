@@ -1,0 +1,20 @@
+# Do two outside fine-tunes of Smart Turn v3.2 add anything to the current best (70% of the call run)?
+#   telephony: matthiastl/smart-turn-telephony (BSD-2), fine-tuned for phone lines
+#   interview: pikaia-ai/smart-turn-v3.2-interview (BSD-2), fine-tuned on pauses in interviews (private audio)
+# The two *_phone sets are the call validation sets played through a simulated landline.
+out = "runs/ws-calls-plus-relatives"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task,training/data/manifests/perit_phone,training/data/manifests/otospeech_task_phone"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.7]
+[ingredients.telephony]
+checkpoint = "~/.cache/cuewise/outside/matthiastl_smart-turn-telephony/smart-turn-telephony.onnx"
+source = "https://huggingface.co/matthiastl/smart-turn-telephony at 6daf4933"
+scale = [0.0, 0.5, 1.0]
+[ingredients.interview]
+checkpoint = "~/.cache/cuewise/outside/pikaia-ai_smart-turn-v3.2-interview/smart-turn-v3.2-interview.onnx"
+source = "https://huggingface.co/pikaia-ai/smart-turn-v3.2-interview at 3ae0f803"
+scale = [0.0, 0.5, 1.0]

@@ -1,0 +1,11 @@
+# WiSE-FT on the two-person call run: keep a share of what the calls taught, forget less of Smart Turn.
+# One ingredient, so this is the same search as model.blend; it is the harness's reference recipe.
+out = "runs/ws-calls-wise"
+base = "~/.cache/cuewise/smart-turn-v3.2-gpu.onnx"
+method = "linear"
+validate = "training/data/manifests/smart_turn,training/data/manifests/perit,training/data/manifests/otospeech_task"
+test_sets = "smart_turn,eot_bench_en,eot_bench_hi"
+
+[ingredients.calls]
+checkpoint = "runs/v3-pilot/best.pt"
+scale = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]

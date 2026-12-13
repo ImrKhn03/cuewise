@@ -1,0 +1,24 @@
+# The one test look at the final build: the mix that validation chose in v7-final.toml (repaired at 70%, phone at
+# 20%), built again with nothing left to choose, then compared with Smart Turn on the test sets.
+out = "runs/ws-v7-final-test"
+test_sets = "smart_turn,eot_bench_en,eot_bench_hi"
+base = "runs/v4-phone/start.pt"
+method = "linear"
+fresh_heads = ["continue_head", "floor_head"]   # copied whole from one run (below) instead of merged
+validate = "training/data/manifests/smart_turn,training/data/manifests/smart_turn_hin,training/data/manifests/smart_turn_others,training/data/manifests/perit_silence,training/data/manifests/otospeech_task_silence,training/data/manifests/open_yap_silence,training/data/manifests/perit_silence_g723,training/data/manifests/perit_silence_opus8k"
+
+[ingredients.repaired]
+checkpoint = "runs/v7-repair2/last.pt"   # one epoch: the weights after it
+scale = [0.7]
+[ingredients.phone]
+checkpoint = "runs/v4-phone/best.pt"
+scale = [0.2]
+
+[heads]            # the phone run's new heads were trained on other decision points; the repaired run's are kept
+continue_head = "repaired"
+floor_head = "repaired"
+
+[guard]            # no language may be lost: the base scores 0.997, 0.996 and 0.995 on these
+smart_turn = 0.985
+smart_turn_hin = 0.985
+smart_turn_others = 0.985
