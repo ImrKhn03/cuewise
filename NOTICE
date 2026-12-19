@@ -14,6 +14,23 @@ It includes or is derived from third-party work:
   BSD 2-Clause License. It is downloaded from its original source as a stand-in and is not part of
   Cuewise's own weights. Cuewise weights fine-tuned from it will keep this notice.
 
+- The experimental Full v0.9.5 through v0.9.7 graphs include the intent path of Pipecat's backchannel detector,
+  pipecat-ai/backchannel-detector, revision 4896f4774cdf1a9c5b581b0cd4a0c4000e8bb854, BSD 2-Clause.
+  https://huggingface.co/pipecat-ai/backchannel-detector
+  Cuewise vectorizes the donor's streaming operations, uses fixed initial state and combines the
+  interruption evidence with Cuewise's scores. Full v0.9.6 and v0.9.7 also use the donor speech projection
+  inside its late interruption read. The original Cuewise VAD stays separate. This applies only to
+  the experimental exports containing the donor. The source model credits The Agentic Data Company
+  (Open Yap 1K, including the CC BY 4.0 sample) and otoearth (otoSpeech full duplex 280h, CC BY 4.0).
+  https://huggingface.co/datasets/TheAgenticDataCompany/open-yap-1k
+  https://huggingface.co/datasets/otoearth/otoSpeech-full-duplex-280h
+
+- The experimental Full v0.9.7 graph includes a mapped classifier from Indic Smart Turn
+  by adimyth, revision d5878b3ce4d5287c9811943a0b362d3533f85dea, BSD 2-Clause.
+  https://huggingface.co/adimyth/indic-smart-turn
+  The first projection incorporates a fitted feature mapping. The later classifier weights
+  contribute to the optional Indic endpoint score. The donor encoder is excluded.
+
 Training and evaluation data. No audio is redistributed with Cuewise; the weights are trained on, and
 measured with, these public datasets, each under the Creative Commons Attribution 4.0 licence (CC BY 4.0):
 
@@ -24,8 +41,46 @@ measured with, these public datasets, each under the Creative Commons Attributio
 - Open Yap 1K, open sample (TheAgenticDataCompany/open-yap-1k), by The Agentic Data Company.
 - eot-bench-data (livekit/eot-bench-data), by LiveKit: used for testing only.
 - AMI Meeting Corpus and ICSI Meeting Corpus: used in earlier experiments and for testing only.
+- DataHive AI, en-us-conversations-sample, CC BY 4.0, used for evaluation only.
+  https://huggingface.co/datasets/datahiveai/en-us-conversations-sample
+  Revision 25b2acb386968b67b373c663d537a8fc527a3a52. Tracks were split, resampled to 16 kHz,
+  segmented, labeled by activity and mixed with simulated playback for the local replay.
+  https://creativecommons.org/licenses/by/4.0/
 
-BSD 2-Clause License (Pipecat / Smart Turn):
+- FLEURS by Google, read speech for language fitting and evaluation, and room simulations.
+  https://huggingface.co/datasets/google/fleurs
+- Indic Smart Turn Data by adimyth. Credit AI4Bharat (IndicVoices), SPRING Lab IIT Madras
+  (TamilEOT) and Pipecat. Used for regional projections and endpoint evaluation.
+  https://huggingface.co/datasets/adimyth/indic-smart-turn-data
+- Microsoft AEC Challenge by Microsoft Research and collaborators, via richiejp's 16 kHz
+  conversion, for echo and playback modeling and evaluation. Local mixtures add a caller.
+  https://github.com/microsoft/AEC-Challenge
+  https://huggingface.co/datasets/richiejp/aec-challenge-16k
+- DataHive AI multilingual conversations sample, used for validation only. Synchronized
+  tracks were resampled, split into pauses and overlaps and combined with playback.
+  https://huggingface.co/datasets/datahiveai/multilingual-conversations-sample
+- IHBench by Boson AI. Isolated scripted caller turns were mixed with playback for validation.
+  https://huggingface.co/datasets/bosonai/IHBench
+- Scicom International semantic-vad-eot. Local cuts at annotated pauses for validation only.
+  https://huggingface.co/datasets/Scicom-intl/semantic-vad-eot
+- eQOURSE multilingual speech. Local segment and context views for validation only.
+  https://huggingface.co/datasets/eQOURSE/multilingual-speech
+  CC BY 4.0 terms for the data above are available at https://creativecommons.org/licenses/by/4.0/
+
+Additional local experiments
+
+- Free Spoken Digit Dataset by Jakobovski and contributors, revision
+  26eb9aaf76e81b692f806f9140c2d2777410d7a1, CC BY-SA 4.0. For evaluation only.
+  Isolated recordings were resampled and joined locally. No audio is distributed.
+  https://github.com/Jakobovski/free-spoken-digit-dataset
+  https://creativecommons.org/licenses/by-sa/4.0/
+- DeepFilterNet by Hendrik Schröter and contributors, revision
+  7b14b895fe7fc42cab72b4a4c1e49c982bd6404b. DeepFilterNet3's encoder and
+  ERB decoder were evaluated as an offline teacher. The selected experimental
+  model uses the direct fit with zero teacher weight. No donor files ship.
+  https://github.com/Rikorose/DeepFilterNet
+
+BSD 2-Clause License (Pipecat):
 
   Redistribution and use in source and binary forms, with or without modification, are permitted provided
   that the following conditions are met:
@@ -42,3 +97,30 @@ BSD 2-Clause License (Pipecat / Smart Turn):
   HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
   NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
   POSSIBILITY OF SUCH DAMAGE.
+
+Indic Smart Turn
+
+BSD 2-Clause License
+
+Copyright (c) 2026, adimyth
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

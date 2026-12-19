@@ -34,6 +34,7 @@ from torch.utils.data import DataLoader
 
 from .data import PauseDataset, clean
 from .network import CuewiseNet, load_checkpoint
+from .integrity import SplitGuard, dataset_key, fingerprint, input_version, sha
 from .train import collate, pick_device
 from .warm_start import load_smart_turn
 
@@ -142,11 +143,34 @@ def table(curves: dict[str, list[dict]]) -> dict[str, dict[str, float | None]]:
 def read_models(models: dict[str, CuewiseNet], manifest: Path, data_dir: Path, device: torch.device, workers: int) -> dict[str, np.ndarray]:
     loader = DataLoader(PauseDataset(manifest, data_dir, clean_only=False), batch_size=32, num_workers=workers, collate_fn=collate)
     out: dict[str, list] = {name: [] for name in models}
+    for name in models:
+        if name != "Smart Turn":
+            out[name + ":continue"] = []
+    if not len(loader.dataset):
+        return {name: np.empty(0, np.float32) for name in out}
     for batch in loader:
         features = batch["input_features"].to(device)
         for name, model in models.items():
-            out[name].append(torch.sigmoid(model(features)["end_of_turn"]).float().cpu().numpy())
+            logits = model(features)
+            out[name].append(torch.sigmoid(logits["end_of_turn"].float()).cpu().numpy())
+            if name != "Smart Turn":
+                out[name + ":continue"].append(torch.sigmoid(logits["will_continue"].float()).cpu().numpy())
     return {name: np.concatenate(parts) for name, parts in out.items()}
+
+
+def cache_identity(pauses, root: Path, models: dict[str, Path]) -> dict:
+    return {"version": input_version("replay", "warm_start"),
+            "dataset": dataset_key(pauses, root),
+            "models": {name: {"path": str(path.resolve()), "sha256": sha(path)} for name, path in models.items()}}
+
+
+def load_reads(cache: Path, identity: dict, records: list[dict]) -> dict:
+    """A legacy or changed cache cannot be used even when clip counts still match."""
+    expected = fingerprint(identity, records)
+    with np.load(cache, allow_pickle=False) as archive:
+        if "_key" not in archive or archive["_key"].item() != expected:
+            raise ValueError(f"stale replay cache {cache}. Regenerate with model.replay")
+        return {name: archive[name] for name in archive.files if name != "_key"}
 
 
 def markdown(result: dict) -> str:
@@ -190,27 +214,39 @@ def main() -> None:
     torch.set_num_threads(args.threads)
     device = pick_device(args.device)
     base = CuewiseNet(); load_smart_turn(base, SMART_TURN)
-    models = {"Smart Turn": base, **{name: load_checkpoint(path) for name, path in (item.split("=") for item in args.models.split(","))}}
+    paths = {name: Path(path).expanduser() for name, path in (item.split("=", 1) for item in args.models.split(","))}
+    if any(name in ("Smart Turn", "_key") or name.endswith(":continue") for name in paths):
+        parser.error("reserved replay model name")
+    models = {"Smart Turn": base, **{name: load_checkpoint(path) for name, path in paths.items()}}
     models = {name: model.eval().to(device) for name, model in models.items()}
     (args.out / "reads").mkdir(parents=True, exist_ok=True)
-    result: dict = {"ceiling_s": args.ceiling, "reads_s": list(READS_S), "split": args.split, "sets": {}}
+    result: dict = {"mode": "end-of-turn curves only, use model.live_rule for runtime decisions", "ceiling_s": args.ceiling, "reads_s": list(READS_S), "split": args.split, "sets": {}}
     tag = "" if args.split == "val" else f"-{args.split}"
     loaded: dict[str, tuple] = {}
     for name in args.sets.split(","):
         with open(args.manifest_root / name / f"{args.split}.jsonl") as handle:
             pauses = [r for r in (json.loads(line) for line in handle if line.strip()) if r["event"] == "pause" and clean(r)]
+        guard = SplitGuard(pauses)
+        for path in paths.values():
+            guard.checkpoint(path)
+        identity = cache_identity(pauses, args.data_dir, {"Smart Turn": SMART_TURN, **paths})
+        metadata = args.out / "reads" / f"{name}{tag}.meta.json"
+        metadata.write_text(json.dumps(identity, indent=2))
         pause_s = np.array([np.inf if r.get("pause_s") is None else r["pause_s"] for r in pauses])
         end_of_turn = np.array([bool(r["end_of_turn"]) for r in pauses])
         reads: dict[str, dict[float, np.ndarray]] = {model: {} for model in models}
         for delay in READS_S:
             moved = [(i, m) for i, r in enumerate(pauses) if (m := later(r, delay)) is not None]
             cache = args.out / "reads" / f"{name}{tag}-{delay:g}.npz"
-            if not cache.exists():
-                manifest = args.out / "reads" / f"{name}{tag}-{delay:g}.jsonl"
-                manifest.write_text("".join(json.dumps(m) + "\n" for _, m in moved))
-                np.savez(cache, **read_models(models, manifest, args.data_dir, device, args.workers))
+            manifest = cache.with_suffix(".jsonl")
+            records = [m for _, m in moved]
+            try:
+                stored = load_reads(cache, identity, records)
+            except (FileNotFoundError, ValueError):
+                manifest.write_text("".join(json.dumps(m) + "\n" for m in records))
+                stored = read_models(models, manifest, args.data_dir, device, args.workers)
+                np.savez(cache, _key=fingerprint(identity, records), **stored)
                 print("read", name, delay, len(moved), flush=True)
-            stored = np.load(cache)
             for model in models:
                 column = np.full(len(pauses), np.nan); column[[i for i, _ in moved]] = stored[model]
                 reads[model][delay] = column

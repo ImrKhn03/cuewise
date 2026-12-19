@@ -1,0 +1,6 @@
+{
+  "language.eng.recall": {"min": 0.8, "sessions": 5},
+  "language.hin.recall": {"min": 0.8, "sessions": 5},
+  "echo.recall": {"min": 0.8, "sessions": 5},
+  "echo.false_positive_rate": {"max": 0.01, "sessions": 5, "n": 100}
+}

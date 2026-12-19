@@ -22,7 +22,8 @@ from pathlib import Path
 import numpy as np
 
 from .data import clean
-from .replay import evidence, fixed_wait, outcome, rule_replies
+from .replay import cache_identity, load_reads, fixed_wait, outcome
+from cuewise.policy import Policy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prepare_derived import later  # noqa: E402
@@ -41,31 +42,69 @@ def smart_turn_engine(pause_s: np.ndarray, first_read: np.ndarray, threshold: fl
 
 
 def load_set(manifest: Path, reads_dir: Path, name: str, models: tuple[str, ...],
-             delays: tuple[float, ...] = ENGINE_READS) -> tuple[np.ndarray, np.ndarray, dict]:
+             delays: tuple[float, ...] = ENGINE_READS, data_dir: Path = Path("training/data")) -> tuple[np.ndarray, np.ndarray, dict]:
     pauses = [r for r in (json.loads(l) for l in open(manifest) if l.strip()) if r["event"] == "pause" and clean(r)]
     pause_s = np.array([np.inf if r.get("pause_s") is None else r["pause_s"] for r in pauses])
     end_of_turn = np.array([bool(r["end_of_turn"]) for r in pauses])
-    reads = {m: {} for m in models}
+    meta = reads_dir / f"{name}.meta.json"
+    if not meta.exists():
+        raise ValueError(f"unverified legacy cache for {name}. Regenerate with model.replay")
+    identity = json.loads(meta.read_text())
+    paths = {key: Path(entry["path"]) for key, entry in identity["models"].items()}
+    if cache_identity(pauses, data_dir, paths) != identity:
+        raise ValueError(f"changed replay inputs for {name}. Regenerate with model.replay")
+    columns = (*models, *(m + ":continue" for m in models if m != "Smart Turn"))
+    reads = {m: {} for m in columns}
     for delay in delays:
-        moved = [i for i, r in enumerate(pauses) if later(r, delay) is not None]
-        stored = np.load(reads_dir / f"{name}-{delay:g}.npz")
-        for m in models:
+        moved = [(i, r2) for i, r in enumerate(pauses) if (r2 := later(r, delay)) is not None]
+        records = [r for _, r in moved]
+        path = reads_dir / f"{name}-{delay:g}.npz"
+        stored = load_reads(path, identity, records)
+        with path.with_suffix(".jsonl").open() as f:
+            if [json.loads(line) for line in f if line.strip()] != records:
+                raise ValueError(f"changed replay row order for {name}")
+        for m in columns:
             column = np.full(len(pauses), np.nan)
-            column[moved] = stored[m]
+            column[[i for i, _ in moved]] = stored[m]
             reads[m][delay] = column
     return pause_s, end_of_turn, reads
 
 
-def grid(pause_s: np.ndarray, end_of_turn: np.ndarray, reads: dict) -> dict[tuple[float, float], dict]:
-    """Every (level, slope): the evidence is computed once per slope and every level is read off its running maximum
-    (the first moment the evidence reaches a level is the first moment its running maximum does). Same as calling
-    `rule_replies` per pair, about 100 times faster."""
+def deadlines(pause_s, reads, continuation, levels, slope, temperature=1.0):
+    """Vectorized repeated-read policy. Round like the ONNX metadata and runtime timer.
+    A new read replaces an outstanding deadline, never a reply already sent.
+    The default hold threshold of 0.5 is invariant under temperature scaling.
+    """
+    if not np.isfinite(temperature) or temperature <= 0:
+        raise ValueError("temperature must be positive")
+    policy = Policy(reply_timeout_ms=int(CEILING_S * 1000))
+    thresholds = np.array([round(float(1 / (1 + np.exp(-v / temperature))), 4) for v in levels])
+    safe = np.clip(thresholds, 1e-6, 1 - 1e-6)
+    targets = np.log(safe / (1 - safe))
+    b = round(slope / temperature, 4)
+    at = np.full((len(pause_s), len(levels)), float(policy.timeout_ms))
+    for d in sorted(reads):
+        now = round(d * 1000)
+        raw = np.asarray(reads[d], dtype=float)[:, None]
+        available = np.isfinite(raw)
+        raw = np.clip(raw, 1e-15, 1 - 1e-15)
+        p = 1 / (1 + np.exp(-np.log(raw / (1 - raw)) / temperature))
+        clipped = np.clip(p, 1e-6, 1 - 1e-6)
+        wait = (targets - np.log(clipped / (1 - clipped))) / b * 1000 if b else np.inf
+        due = np.where(p >= thresholds, 0, np.ceil(wait))
+        if continuation is not None:
+            cont = np.asarray(continuation[d])[:, None]
+            if np.any(available & ~np.isfinite(cont)):
+                raise ValueError("missing will_continue score")
+            due = np.maximum(due, np.where(cont >= policy.hold_threshold, policy.max_hold_ms, 0))
+        at = np.where(available & (at > now), np.clip(due, now, policy.timeout_ms), at)
+    return np.where(at / 1000 < pause_s[:, None], at / 1000, np.nan)
+
+
+def grid(pause_s, end_of_turn, reads, continuation, temperature=1.0):
     out = {}
     for b in SLOPES:
-        moments, z = evidence(pause_s, reads, b, CEILING_S)
-        hit = np.maximum.accumulate(z, axis=1)[:, :, None] >= LEVELS[None, None, :]
-        at = np.where(hit.any(1), moments[hit.argmax(1)], np.nan)
-        at[np.isnan(at) & (pause_s[:, None] > CEILING_S)] = CEILING_S
+        at = deadlines(pause_s, reads, continuation, LEVELS, b, temperature)
         for j, level in enumerate(LEVELS):
             out[(float(level), float(b))] = outcome(at[:, j], end_of_turn, CEILING_S)
     return out
@@ -84,16 +123,18 @@ def main() -> None:
     ap.add_argument("--sets", default="perit,otospeech_task,open_yap")
     ap.add_argument("--temperature", type=float, required=True)
     ap.add_argument("--live-slope", type=float, default=2.2974, help="the policy slope used live (calibrated scale)")
+    ap.add_argument("--data-dir", type=Path, default=Path("training/data"))
     ap.add_argument("--manifest-root", type=Path, default=Path("training/data/manifests"))
     args = ap.parse_args()
     T, names = args.temperature, args.sets.split(",")
-    data = {n: load_set(args.manifest_root / n / "val.jsonl", args.replay / "reads", n, (args.model, "Smart Turn")) for n in names}
+    data = {n: load_set(args.manifest_root / n / "val.jsonl", args.replay / "reads", n, (args.model, "Smart Turn"), data_dir=args.data_dir) for n in names}
     rows, grids, limits = {}, {}, {}
     for n, (pause_s, eot, reads) in data.items():
         st = outcome(smart_turn_engine(pause_s, reads["Smart Turn"][0.2]), eot, CEILING_S)
-        live = outcome(rule_replies(pause_s, reads[args.model], 0.0, args.live_slope * T, CEILING_S), eot, CEILING_S)
+        cont = reads[args.model + ":continue"]
+        live = outcome(deadlines(pause_s, reads[args.model], cont, [0.0], args.live_slope * T, T)[:, 0], eot, CEILING_S)
         limits[n] = st["false_cutoff_rate"]
-        grids[n] = grid(pause_s, eot, reads[args.model])
+        grids[n] = grid(pause_s, eot, reads[args.model], cont, T)
         rows[n] = {"pauses": int(len(pause_s)), "turn_ends": int(eot.sum()), "smart_turn_engine": st, "cuewise_live_rule": live,
                    "fixed_0.35": outcome(fixed_wait(pause_s, 0.35), eot, CEILING_S),
                    "fixed_0.7": outcome(fixed_wait(pause_s, 0.7), eot, CEILING_S)}

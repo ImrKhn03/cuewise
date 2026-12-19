@@ -35,7 +35,9 @@ from torch.utils.data import ConcatDataset, DataLoader
 from .data import PauseDataset
 from .losses import cuewise_loss
 from .merge import cached
-from .network import CuewiseNet
+from .network import CuewiseNet, net_for
+from .integrity import fingerprint, dataset_key, input_version, sha, SplitGuard, train_files
+from .weightspace import require_compatible
 from .train import collate, parse_manifests, pick_device, score, val_sets, validate
 from .weightspace import State, apply, task_vector
 
@@ -111,12 +113,14 @@ def markdown(rows: list[dict], sets: list[str]) -> str:
 
 def sensitivity(name: str, state: State, manifests: str, args, device: torch.device, complete_head: bool) -> State:
     """Sensitivity of `state` on the training split of `manifests`, cached in <out>/fisher-<name>.pt."""
-    path = Path(args.out) / f"fisher-{name}.pt"
+    sets = [PauseDataset(p / "train.jsonl", Path(args.data_dir)) for p, _ in parse_manifests(manifests)]
+    key = fingerprint(input_version("protect"), sha(Path(args.tuned if name == "skill" else args.base)),
+                      args.examples, args.batch, [dataset_key(ds.records, ds.data_dir) for ds in sets])
+    path = Path(args.out) / f"fisher-{name}-{key}.pt"
     if path.exists():
         return torch.load(path)
-    model = CuewiseNet(complete_head=complete_head)
+    model = net_for(state)
     model.load_state_dict(state)
-    sets = [PauseDataset(p / "train.jsonl", Path(args.data_dir)) for p, _ in parse_manifests(manifests)]  # sampled by the loader
     loader = DataLoader(ConcatDataset(sets), batch_size=args.batch, shuffle=True, num_workers=args.workers, collate_fn=collate,
                         generator=torch.Generator().manual_seed(0))
     result = normalised(fisher(model, loader, device, args.examples))
@@ -148,6 +152,7 @@ def main() -> None:
     out = Path(args.out)
     (out / "candidates").mkdir(parents=True, exist_ok=True)
     base, tuned = torch.load(args.base, map_location="cpu"), torch.load(args.tuned, map_location="cpu")
+    require_compatible(base, tuned)
     complete_head = any(k.startswith("complete_head.") for k in tuned)
     began = time.time()
     skill = sensitivity("skill", tuned, args.skill, args, device, complete_head)
@@ -155,8 +160,11 @@ def main() -> None:
     print(f"sensitivities ready after {time.time() - began:.0f} s", flush=True)
 
     sets = val_sets(parse_manifests(args.validate), Path(args.data_dir), None)
+    guard = SplitGuard(r for ds in sets.values() for r in ds.records)
+    guard.checkpoint(Path(args.tuned))
+    guard.check(train_files(args.skill) | train_files(args.protect))
     loaders = cached({name: DataLoader(ds, batch_size=32, num_workers=args.workers, collate_fn=collate) for name, ds in sets.items()})
-    model = CuewiseNet(complete_head=complete_head).to(device)
+    model = net_for(base).to(device)
     rows = []
 
     def row(label: str, state: State, **extra) -> None:

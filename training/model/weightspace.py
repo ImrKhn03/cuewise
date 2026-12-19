@@ -41,6 +41,15 @@ def cut_window(state: State, seconds: float) -> State:
     return {**state, POSITION_TABLE: table[-rows:].clone()}
 
 
+def require_compatible(base: State, tuned: State, skip: tuple[str, ...] = ()) -> None:
+    """No partial arithmetic across encoder families or different windows."""
+    shared = {n for n in base if not n.startswith(skip)}
+    other = {n for n in tuned if not n.startswith(skip)}
+    bad = (shared ^ other) | {n for n in shared & other if base[n].shape != tuned[n].shape}
+    if bad or not shared:
+        raise ValueError(f"incompatible checkpoint tensors: {sorted(bad)[:5]}")
+
+
 def task_vector(base: State, tuned: State, skip: tuple[str, ...] = ()) -> State:
     """tuned - base for every floating-point tensor both have, except names starting with one of `skip`."""
     return {name: tensor - base[name] for name, tensor in tuned.items()

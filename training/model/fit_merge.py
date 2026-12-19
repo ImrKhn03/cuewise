@@ -42,7 +42,9 @@ from . import outside
 from .data import PauseDataset
 from .losses import masked_bce
 from .metrics import binary_report
-from .network import CuewiseNet
+from .network import net_for
+from .integrity import SplitGuard
+from .weightspace import require_compatible
 from .train import NEW_HEADS, collate, pick_device
 from .weightspace import State, group_of, task_vector
 
@@ -54,6 +56,8 @@ class Mix:
     def __init__(self, base: State, states: dict[str, State], start: dict[str, float], heads_from: str | None = None,
                  skip: tuple[str, ...] = NEW_HEADS, by: str = "group", device: torch.device | str = "cpu"):
         self.names = list(states)
+        for state in states.values():
+            require_compatible(base, state)
         vectors = {name: task_vector(base, state, skip) for name, state in states.items()}
         self.moved = [n for n in base if all(n in vector for vector in vectors.values())]  # the network's own order
         part = group_of if by == "group" else str
@@ -227,10 +231,15 @@ def main() -> None:
     weight = {name: float(value) for name, value in (item.split("=") for item in args.weights.split(",") if item)}
     reference = torch.load(args.reference, map_location="cpu")
 
+    validation = {name: PauseDataset(args.manifest_root / name / "val.jsonl", args.data_dir)
+                  for name in args.sets.split(",")}
+    guard = SplitGuard(r for ds in validation.values() for r in ds.records)
+    for path in [*paths.values(), args.reference]:
+        if Path(path).suffix != ".onnx":
+            guard.checkpoint(Path(path))
     known: dict[str, str] = {}
     features, targets, sets, halves, how = [], [], [], [], {}
-    for name in args.sets.split(","):
-        data = PauseDataset(args.manifest_root / name / "val.jsonl", args.data_dir)
+    for name, data in validation.items():
         how[name], half = split(data.records, known)
         for batch in DataLoader(data, batch_size=64, num_workers=args.workers, collate_fn=collate):
             features.append(batch["input_features"].to(torch.float16))
@@ -241,7 +250,7 @@ def main() -> None:
     features, targets, halves = torch.cat(features), torch.cat(targets), np.array(halves)
     (args.out / "halves.json").write_text(json.dumps({"by": how, "units": known}, indent=1))
 
-    model = CuewiseNet(complete_head=any(k.startswith("complete_head.") for k in base)).to(device)
+    model = net_for(base).to(device)
     report = {"out": str(args.out), "start": start, "steps": args.steps, "batch": args.batch, "lr": args.lr, "pull": args.pull,
               "by": args.by, "reference": args.reference, "ingredients": paths, "outside_distance": distance, "weights": weight,
               "loss": {}, "scales": {}}

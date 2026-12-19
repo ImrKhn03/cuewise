@@ -115,7 +115,7 @@ def main() -> None:
     report = fit_heads(whole, cut, torch.cat([a for a, _ in parts]), torch.cat([b for _, b in parts]), epochs=args.epochs)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     torch.save(cut.state_dict(), args.out)
-    result = {"checkpoint": str(args.checkpoint), "window_seconds": args.seconds, "clips": counts, "logit_gap_to_whole_model": report}
+    result = {"checkpoint": str(args.checkpoint), "manifests": args.manifests, "window_seconds": args.seconds, "clips": counts, "logit_gap_to_whole_model": report}
     args.out.with_name(args.out.name + ".reseat.json").write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
 

@@ -20,7 +20,7 @@ come from:
 
 A head fitted on made-up differences must also be right on recordings: `--real-clean/--real-line` (binary skills)
 and `--real-classes "eng=dir,dir;hin=dir"` (language) score the fitted head on clips whose answer is known from
-where they come from (a set's validation clips, or its test clips when it has no validation split).
+where they come from (validation clips only).
 
 Writes <out>/skills.pt ({skill: {"state", "kind", "classes", "mean", "std", "body", "metrics"}}; the other skills
 in the file are kept) and <out>/<skill>.md. A head is only valid for the body that made its summaries (`body`).
@@ -43,6 +43,7 @@ from .codecs import narrow_codec, wide_codec
 from .data import PauseDataset
 from .headfit import body_id, summarize
 from .metrics import auroc
+from .integrity import dataset_key, fingerprint, input_version, SplitGuard
 from .network import head, load_checkpoint
 from .train import parse_manifests, pick_device
 
@@ -65,6 +66,7 @@ SKILLS = {
     "noise": Skill("binary", ((None, 0.0), (loud_noise, 1.0))),
     "rate": Skill("number", ((None, None),)),
     "complete": Skill("binary", ((None, None),)),
+    "request_stable": Skill("binary", ((None, None),)),
 }
 COMPLETE_CORPORA = ("smart_turn", "smart_turn_hin", "smart_turn_others")  # their end_of_turn says "the sentence is complete"
 
@@ -75,6 +77,9 @@ def label_of(skill: str, record: dict):
         return record.get("language") or ("eng" if record.get("corpus") == "smart_turn" else None)
     if skill == "rate":
         return record.get("speaking_rate")
+    if skill == "request_stable":
+        # Explicit supervision only. Sentence completion alone cannot label intent stability.
+        return record.get("request_stable")
     if skill == "complete":
         known = record.get("corpus") in COMPLETE_CORPORA and record.get("end_of_turn") is not None
         return float(record["end_of_turn"]) if known else None
@@ -193,8 +198,8 @@ def clips(records: list[dict], data_dir: Path, transform: Transform) -> PauseDat
 def gather(model, skill: str, records: list[dict], data_dir: Path, classes: list[str], cache: Path, device, workers: int):
     """Summaries and labels of `records` under each of the skill's variants."""
     xs, ys = [], []
+    key = fingerprint(input_version("skills", "codecs", "headfit"), dataset_key(records, data_dir), body_id(model))
     for number, (transform, fixed) in enumerate(SKILLS[skill].variants):
-        key = hashlib.sha1(("".join(str(r.get("id")) for r in records) + body_id(model)).encode()).hexdigest()[:12]
         path = cache / f"{skill}-{number}-{key}.pt"
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -220,10 +225,13 @@ def real_groups(args, kind: str, classes: list[str]) -> list[tuple[float | int, 
 def real_check(model, fitted, kind: str, groups: list[tuple[float | int, str]], classes: list[str], data_dir: Path, device,
                workers: int, limit: int) -> dict:
     """The fitted head on recordings whose answer is known from where they come from (never used for fitting):
-    each set's validation clips, or its test clips when it has no validation split."""
+    each set's validation clips only."""
     xs, ys = [], []
     for answer, spec in groups:
-        files = [d / "val.jsonl" if (d / "val.jsonl").exists() else d / "test.jsonl" for d, _ in parse_manifests(spec)]
+        files = [d / "val.jsonl" for d, _ in parse_manifests(spec)]
+        for path in files:
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"missing real validation data {path}. Test sets cannot be used for fitting")
         real = sorted((r for path in files for r in rows(path)), key=order)[:limit]
         xs.append(summarize(model, clips(real, data_dir, None), device, workers=workers)["pooled"])
         ys.append(torch.full((len(real),), answer))
@@ -265,6 +273,15 @@ def main() -> None:
     val = pick([r for d in dirs for r in rows(d / "val.jsonl")], args.skill, args.per_class, args.val_limit)
     classes = sorted({label_of(args.skill, r) for r in train}) if skill.kind == "classes" else []
     val = [r for r in val if skill.kind != "classes" or label_of(args.skill, r) in classes]
+    if skill.kind == "binary" and len(skill.variants) == 1:
+        for split in (train, val):
+            if {label_of(args.skill, r) for r in split} != {0., 1.}:
+                raise ValueError(f"{args.skill} needs positive and negative labels in both splits")
+    if not train or not val:
+        raise ValueError(f"{args.skill} needs labelled train and validation clips")
+    guard = SplitGuard(val)
+    guard.check_rows(train)
+    guard.checkpoint(Path(args.checkpoint))
     cache = out / "summaries"
     fitted = fit_head(skill.kind, gather(model, args.skill, train, data_dir, classes, cache, device, args.workers),
                       gather(model, args.skill, val, data_dir, classes, cache, device, args.workers), classes, epochs=args.epochs)

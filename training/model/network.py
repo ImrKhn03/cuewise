@@ -80,7 +80,10 @@ def config_for(state: dict[str, torch.Tensor]) -> WhisperConfig:
     our released models; a wider body (Whisper base, small) when the state was started from one."""
     width = state["encoder.conv1.weight"].shape[0]
     if width == 384:
-        return tiny_config(state["encoder.embed_positions.weight"].shape[0])
+        config = tiny_config(state["encoder.embed_positions.weight"].shape[0])
+        # Structured channel removal changes only the feed-forward width.
+        config.encoder_ffn_dim = state["encoder.layers.0.fc1.weight"].shape[0]
+        return config
     positions = state["encoder.embed_positions.weight"].shape[0]
     if not 1 <= positions <= POSITIONS:
         raise ValueError(f"positions must be between 1 and {POSITIONS}, got {positions}")

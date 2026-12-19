@@ -213,6 +213,25 @@ def test_the_end_of_turn_threshold_comes_from_the_model_file_unless_the_host_set
         Cuewise(Path("cuewise-test.onnx"), None, Policy())
 
 
+def test_barge_setting_with_file_default_custom_policy_and_toml(fake, monkeypatch, tmp_path):
+    assert fake.policy.barge_in_threshold == .7
+    assert decide({"barge_in": .6}, Policy(), True) == "ignore"
+    path = Path("fake.onnx")
+    key = "cuewise.recommended_barge_in_threshold"
+    monkeypatch.setattr(FakeSession, "metadata", {key: "0.5"})
+    for once in (True, False):
+        model = Cuewise(path, None, Policy(reply_timeout_ms=900), one_read=once)
+        assert model.policy.barge_in_threshold == .5
+        assert decide({"barge_in": .6}, model.policy, True) == "interrupt"
+    config = tmp_path / "settings.toml"
+    config.write_text("[cuewise]\nbarge_in_threshold = 0.7\n")
+    assert Cuewise(path, None, Policy.from_toml(config)).policy.barge_in_threshold == .7
+    assert Cuewise(path, None, Policy(barge_in_threshold=0.)).policy.barge_in_threshold == 0.
+    monkeypatch.setattr(FakeSession, "metadata", {key: "nan"})
+    with pytest.raises(ValueError, match="barge_in_threshold"):
+        Cuewise(path, None, Policy())
+
+
 def test_an_echo_is_not_an_interruption(fake):
     p = Policy(barge_in_threshold=0.7, echo_threshold=0.5)
     assert decide({"barge_in": 0.9, "echo": 0.1}, p, agent_speaking=True) == "interrupt"
@@ -222,7 +241,10 @@ def test_an_echo_is_not_an_interruption(fake):
         Policy(echo_threshold=1.2)
     assert fake.predict(voice(1.0), agent_speaking=True).action == "interrupt"
     FakeSession.answers["echo"] = [0.9]
-    assert fake.predict(voice(1.0), agent_speaking=True).action == "ignore"
+    assert fake.predict(voice(1.0), agent_speaking=True, agent_audio=voice(1.0)).action == "ignore"
+    for reference in (None, np.zeros(MODEL_RATE), np.r_[voice(.2), np.zeros(8 * MODEL_RATE)]):
+        cue = fake.predict(voice(1.0), agent_speaking=True, agent_audio=reference)
+        assert cue.action == "interrupt" and cue.echo == pytest.approx(.9)
 
 
 def test_the_agents_audio_is_kept_on_the_callers_clock(fake):
@@ -269,3 +291,39 @@ def test_a_model_without_the_echo_skill_ignores_agent_audio():
     s.push_audio(voice(2.0, 300.0))
     cue = s.tick()
     assert cue.echo is None and cue.language is None and cue.action in ("end_turn", "wait")
+
+
+def test_timeout_is_a_hard_deadline_even_for_low_scores_and_holds():
+    scores = {"end_of_turn": 0.01, "will_continue": 0.91}
+    p = Policy(end_of_turn_threshold=0.6529, silence_slope=0.2872)
+    assert reply_after_ms(scores, p) == 1500
+    assert decide(scores, p, False, 1499) == "hold"
+    assert decide(scores, p, False, 1500) == "end_turn"
+    assert decide(scores, p, True, 1500) == "ignore"
+    assert reply_after_ms(scores, Policy(reply_timeout_ms=900)) == 900
+    with pytest.raises(ValueError):
+        Policy(reply_timeout_ms=-1)
+
+
+def test_ring_buffer_wrap_and_long_chunk_are_equivalent_to_the_last_window():
+    from cuewise.runtime import _AudioHistory
+    history = _AudioHistory(13)
+    expected = np.empty(0, np.float32)
+    for n in [2, 8, 7, 0, 13, 67, 1, 9]:
+        chunk = np.arange(n, dtype=np.float32)
+        expected = np.concatenate([expected, chunk])[-13:]
+        history.append(chunk)
+        np.testing.assert_array_equal(history.snapshot(), expected)
+
+
+def test_quick_pause_reuses_caller_audio_and_preserves_full_agent_path(fake):
+    session = fake.session()
+    session.push_audio(voice(.2))
+    from types import SimpleNamespace
+    endpoint = SimpleNamespace(heads=("end_of_turn", "will_continue"),
+                               predict=lambda audio, rate, silence_ms: (len(audio), rate, silence_ms))
+    assert session.quick_pause(endpoint, 200) == (3200, 16000, 200)
+    session.agent_speaking(True)
+    with pytest.raises(ValueError, match="tick"):
+        session.quick_pause(endpoint)
+    assert session.tick().echo == 0.

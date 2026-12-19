@@ -39,6 +39,10 @@ def main() -> None:
     model = CuewiseNet(complete_head=bool(complete_from))
     if args.checkpoint:
         model = load_checkpoint(run / args.checkpoint)
+    elif (run / "start.pt").is_file():
+        model = load_checkpoint(run / "start.pt")
+    elif config.get("init"):
+        model = load_checkpoint(Path(config["init"]).expanduser())
     elif config.get("warm_start"):
         load_smart_turn(model, Path(config["warm_start"]).expanduser())
     device = pick_device(args.device)
@@ -48,7 +52,7 @@ def main() -> None:
     started = time.time()
     result = validate(model, loaders, device)
     out = run / (args.out or ("start.json" if not args.checkpoint else f"{Path(args.checkpoint).stem}-val.json"))
-    out.write_text(json.dumps({"model": args.checkpoint or ("warm start" if config.get("warm_start") else "random"),
+    out.write_text(json.dumps({"model": args.checkpoint or ("start.pt" if (run / "start.pt").exists() else config.get("init") or config.get("warm_start") or "random"),
                                "examples": sum(map(len, sets.values())), "seconds": round(time.time() - started), **result}, indent=2))
     print(report.markdown(report.write(run)))
 

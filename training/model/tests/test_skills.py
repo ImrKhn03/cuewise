@@ -70,7 +70,7 @@ def test_gather_labels_each_variant_and_reads_a_clip_only_once(tmp_path, monkeyp
     assert y.tolist() == [0.0, 0.0, 1.0, 1.0] and calls[4:] == [None, skills.loud_noise]
     assert targets("language", [{"language": "tur"}, {"corpus": "smart_turn"}], None, ["eng", "tur"]).tolist() == [1, 0]
     assert {name: skill.kind for name, skill in SKILLS.items()} == {"language": "classes", "phone_line": "binary", "noise": "binary", "rate": "number",
-                                                                "complete": "binary"}
+                                                                "complete": "binary", "request_stable": "binary"}
 
 
 def test_saving_a_skill_keeps_the_others(tmp_path):
@@ -81,7 +81,7 @@ def test_saving_a_skill_keeps_the_others(tmp_path):
 
 def test_the_check_on_recordings_uses_where_a_clip_comes_from_as_its_answer(tmp_path, monkeypatch):
     import argparse, json
-    for name, n, split in (("calls", 5, "val"), ("hindi_calls", 3, "test")):   # the Hindi set has no validation split
+    for name, n, split in (("calls", 5, "val"), ("hindi_calls", 3, "val")):
         (tmp_path / name).mkdir()
         (tmp_path / name / f"{split}.jsonl").write_text("".join(json.dumps({"id": f"{name}{i}", "corpus": name}) + "\n" for i in range(n)))
     args = argparse.Namespace(real_clean="", real_line="", real_classes=f"eng={tmp_path / 'calls'};hin={tmp_path / 'hindi_calls'}")
@@ -136,3 +136,12 @@ def test_fitted_skills_ship_as_extra_outputs_of_the_exported_model(tmp_path):
     other = CuewiseNet()                                                                           # another body: its summaries differ
     with pytest.raises(ValueError, match="fit it again"):
         export(other, tmp_path / "wrong-body", skills=fitted)
+
+
+def test_stability_requires_explicit_labels_and_real_checks_never_use_test(tmp_path):
+    import pytest
+    assert label_of("request_stable", {"end_of_turn": True}) is None
+    assert label_of("request_stable", {"request_stable": False}) is False
+    (tmp_path / "test.jsonl").write_text("{}\n")
+    with pytest.raises(ValueError, match="validation"):
+        skills.real_check(None, None, "binary", [(1, str(tmp_path))], [], tmp_path, "cpu", 0, 10)

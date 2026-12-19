@@ -61,7 +61,7 @@ from .weightspace import cut_window
 
 OUTPUTS = ("end_of_turn", "will_continue", "backchannel", "barge_in")
 SKILL_OUTPUTS = {"language": "language", "phone_line": "phone_line", "noise": "noise", "rate": "speaking_rate",
-                 "complete": "sentence_complete"}  # skill: output
+                 "complete": "sentence_complete", "request_stable": "request_stable"}  # skill: output
 LANGUAGES_KEY = "cuewise.languages"
 SLOPE_KEY = "cuewise.silence_slope"  # the runtime reads the policy's default silence_slope from here
 THRESHOLD_KEY = "cuewise.end_of_turn_threshold"  # and its default end_of_turn_threshold, measured with that slope

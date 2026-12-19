@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26", "onnxruntime>=1.18"]
+dependencies = ["numpy>=1.26", "onnxruntime>=1.18", "onnx>=1.16"]
 keywords = ["voice agents", "turn-taking", "end-of-turn", "barge-in", "onnx"]
 
 [project.optional-dependencies]

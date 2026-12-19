@@ -179,3 +179,11 @@ def test_a_run_that_started_from_a_build_used_as_the_base_needs_no_record_of_tha
     with pytest.raises(ValueError, match="did not start from the recipe's base"):
         provenance(parse_recipe(table, "r"))
 
+
+
+def test_guard_rails_require_finite_scores_and_all_named_sets():
+    rows = [{"label": "missing", "score": .99, "sets": {}},
+            {"label": "broken", "score": .98, "sets": {"calls": float("nan")}},
+            {"label": "ok", "score": .9, "sets": {"calls": .9}}]
+    assert choose(rows, {"calls": .8}) == "ok"
+    assert used(_recipe(), {"scales": {"calls": 0., "meetings": 1.}, "lambda": 1.}) == ["calls", "meetings"]

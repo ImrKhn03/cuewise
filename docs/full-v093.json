@@ -1,0 +1,1178 @@
+{
+  "plan": {
+    "parent": "593c933a2404fbc9c66ebb67fcb504620b2e3d154b0abfcc507d0b49308d9358",
+    "date": "2026-12-14",
+    "vad": "Distill causal speech activity from the local Silero model. Use validation from task, support and Open Yap for selection. Report final proxy agreement on clips from the 10 additional otoSpeech calls and negative controls. No claim of human labels or tested production replacement.",
+    "floor": "Train with otoSpeech 280h train, earlier training sources and simulated echo. Use development overlaps from task, support, Open Yap and the previous 10 calls for selection. Reserve all 43 earlier otoSpeech 280h validation calls for an interruption comparison after freezing. These calls have previously been used in turn experiments. Primary at 500ms, more interruptions detected with no more false stops under simulated echo. Secondary at 300ms. Preserve .5 threshold and all ten previous outputs. Do not promote a failing edit."
+  },
+  "activity": {
+    "code": "57e1468f063e76d0a5a4948dbec193714f80b62a719334696587724974a668b6",
+    "teacher": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+    "plan": "3bf04a426ef7c0ff6d5774fc2137739e59cb67e41f0f1e03b059ae591b64018b",
+    "inputs": {
+      "train": "1c8f5ef84ca3b20b3323475f806247827daa2d8ee3e743a41599427fb5d8f59e",
+      "val": "a0689f2ef473707a481ff60b06f562c6e1408cd4ffc76f3999ae5386a55cd457",
+      "check": "df8c14ca04f9f6be5a8203ef0e34928b9ed79a2e996e763055b069fbc12a57bf"
+    },
+    "tracks": {
+      "train": 224,
+      "val": 24,
+      "check": 20
+    },
+    "epochs": [
+      {
+        "tp": 11824,
+        "fp": 388,
+        "fn": 483,
+        "tn": 16849,
+        "recall": 0.9607540424148858,
+        "fpr": 0.022509717468236934,
+        "f1": 0.9644765284065419
+      },
+      {
+        "tp": 11287,
+        "fp": 308,
+        "fn": 1020,
+        "tn": 16929,
+        "recall": 0.9171203380190136,
+        "fpr": 0.017868538608806637,
+        "f1": 0.9444397958329847
+      },
+      {
+        "tp": 12166,
+        "fp": 738,
+        "fn": 141,
+        "tn": 16499,
+        "recall": 0.9885431055496872,
+        "fpr": 0.042814874978244474,
+        "f1": 0.9651342667883067
+      },
+      {
+        "tp": 12008,
+        "fp": 538,
+        "fn": 299,
+        "tn": 16699,
+        "recall": 0.9757048833996912,
+        "fpr": 0.031211927829668737,
+        "f1": 0.9663219732024303
+      },
+      {
+        "tp": 10532,
+        "fp": 287,
+        "fn": 1775,
+        "tn": 16950,
+        "recall": 0.8557731372389696,
+        "fpr": 0.016650229158206183,
+        "f1": 0.910836288160512
+      },
+      {
+        "tp": 11961,
+        "fp": 478,
+        "fn": 346,
+        "tn": 16759,
+        "recall": 0.9718859185829203,
+        "fpr": 0.027731043685096015,
+        "f1": 0.9667016891618847
+      },
+      {
+        "tp": 11974,
+        "fp": 429,
+        "fn": 333,
+        "tn": 16808,
+        "recall": 0.972942228000325,
+        "fpr": 0.02488832163369496,
+        "f1": 0.9691622824767301
+      },
+      {
+        "tp": 11863,
+        "fp": 419,
+        "fn": 444,
+        "tn": 16818,
+        "recall": 0.9639229706671,
+        "fpr": 0.02430817427626617,
+        "f1": 0.9649030054089227
+      },
+      {
+        "tp": 12006,
+        "fp": 372,
+        "fn": 301,
+        "tn": 16865,
+        "recall": 0.9755423742585521,
+        "fpr": 0.021581481696350872,
+        "f1": 0.9727364796435082
+      },
+      {
+        "tp": 11999,
+        "fp": 393,
+        "fn": 308,
+        "tn": 16844,
+        "recall": 0.9749735922645649,
+        "fpr": 0.022799791146951326,
+        "f1": 0.9716182841410583
+      },
+      {
+        "tp": 11965,
+        "fp": 437,
+        "fn": 342,
+        "tn": 16800,
+        "recall": 0.9722109368651987,
+        "fpr": 0.025352439519637986,
+        "f1": 0.9684730260229066
+      },
+      {
+        "tp": 11931,
+        "fp": 384,
+        "fn": 376,
+        "tn": 16853,
+        "recall": 0.9694482814658325,
+        "fpr": 0.022277658525265417,
+        "f1": 0.969133295426854
+      }
+    ],
+    "epoch": 8,
+    "weights": "dda0a09ccca27c911ab6bb59b027972c7cfbb9728fec1639091e15104d24de13"
+  },
+  "gain": {
+    "code": "4c21b9604d208f64c5cd12fa81873605ab64a6e2d1beca331221a2d31b479142",
+    "activity": "dda0a09ccca27c911ab6bb59b027972c7cfbb9728fec1639091e15104d24de13",
+    "results": [
+      {
+        "level": 0.02,
+        "floor": -1.5,
+        "metrics": [
+          {
+            "tp": 2445,
+            "fp": 219,
+            "fn": 42,
+            "tn": 3294,
+            "recall": 0.9831121833534379,
+            "fpr": 0.0623398804440649,
+            "f1": 0.9493302271403611
+          },
+          {
+            "tp": 2346,
+            "fp": 116,
+            "fn": 141,
+            "tn": 3397,
+            "recall": 0.9433051869722557,
+            "fpr": 0.03302021064617136,
+            "f1": 0.9480703172358053
+          },
+          {
+            "tp": 2398,
+            "fp": 99,
+            "fn": 89,
+            "tn": 3414,
+            "recall": 0.9642139123441897,
+            "fpr": 0.028181041844577284,
+            "f1": 0.9622792937399679
+          }
+        ],
+        "utility": 0.953226612705378
+      },
+      {
+        "level": 0.05,
+        "floor": -1.5,
+        "metrics": [
+          {
+            "tp": 2439,
+            "fp": 181,
+            "fn": 48,
+            "tn": 3332,
+            "recall": 0.9806996381182147,
+            "fpr": 0.051522914887560486,
+            "f1": 0.9551595848834933
+          },
+          {
+            "tp": 2325,
+            "fp": 101,
+            "fn": 162,
+            "tn": 3412,
+            "recall": 0.9348612786489746,
+            "fpr": 0.02875035582123541,
+            "f1": 0.9464685528190515
+          },
+          {
+            "tp": 2351,
+            "fp": 81,
+            "fn": 136,
+            "tn": 3432,
+            "recall": 0.9453156413349417,
+            "fpr": 0.02305721605465414,
+            "f1": 0.9558853425492987
+          }
+        ],
+        "utility": 0.9525044934172812
+      },
+      {
+        "level": 0.02,
+        "floor": -0.4,
+        "metrics": [
+          {
+            "tp": 2445,
+            "fp": 189,
+            "fn": 42,
+            "tn": 3324,
+            "recall": 0.9831121833534379,
+            "fpr": 0.053800170794193,
+            "f1": 0.9548916227299356
+          },
+          {
+            "tp": 2346,
+            "fp": 113,
+            "fn": 141,
+            "tn": 3400,
+            "recall": 0.9433051869722557,
+            "fpr": 0.03216623968118417,
+            "f1": 0.9486453699959563
+          },
+          {
+            "tp": 2384,
+            "fp": 75,
+            "fn": 103,
+            "tn": 3438,
+            "recall": 0.9585846401286691,
+            "fpr": 0.02134927412467976,
+            "f1": 0.9640113222806308
+          }
+        ],
+        "utility": 0.9558494383355075
+      },
+      {
+        "level": 0.05,
+        "floor": -0.4,
+        "metrics": [
+          {
+            "tp": 2437,
+            "fp": 145,
+            "fn": 50,
+            "tn": 3368,
+            "recall": 0.9798954563731403,
+            "fpr": 0.04127526330771421,
+            "f1": 0.9615308739396331
+          },
+          {
+            "tp": 2325,
+            "fp": 95,
+            "fn": 162,
+            "tn": 3418,
+            "recall": 0.9348612786489746,
+            "fpr": 0.02704241389126103,
+            "f1": 0.9476258406358263
+          },
+          {
+            "tp": 2292,
+            "fp": 35,
+            "fn": 195,
+            "tn": 3478,
+            "recall": 0.9215922798552473,
+            "fpr": 0.009962994591517222,
+            "f1": 0.9522226838388035
+          }
+        ],
+        "utility": 0.9537931328047543
+      },
+      {
+        "level": 0.02,
+        "floor": -0.25,
+        "metrics": [
+          {
+            "tp": 2443,
+            "fp": 168,
+            "fn": 44,
+            "tn": 3345,
+            "recall": 0.9823080016083635,
+            "fpr": 0.04782237403928266,
+            "f1": 0.9584150647312671
+          },
+          {
+            "tp": 2346,
+            "fp": 107,
+            "fn": 141,
+            "tn": 3406,
+            "recall": 0.9433051869722557,
+            "fpr": 0.03045829775120979,
+            "f1": 0.9497975708502024
+          },
+          {
+            "tp": 2365,
+            "fp": 48,
+            "fn": 122,
+            "tn": 3465,
+            "recall": 0.9509449135504624,
+            "fpr": 0.013663535439795047,
+            "f1": 0.9653061224489796
+          }
+        ],
+        "utility": 0.9578395860101496
+      },
+      {
+        "level": 0.05,
+        "floor": -0.25,
+        "metrics": [
+          {
+            "tp": 2432,
+            "fp": 123,
+            "fn": 55,
+            "tn": 3390,
+            "recall": 0.9778850020104544,
+            "fpr": 0.035012809564474806,
+            "f1": 0.9646965489884967
+          },
+          {
+            "tp": 2325,
+            "fp": 92,
+            "fn": 162,
+            "tn": 3421,
+            "recall": 0.9348612786489746,
+            "fpr": 0.02618844292627384,
+            "f1": 0.9482055464926591
+          },
+          {
+            "tp": 2234,
+            "fp": 23,
+            "fn": 253,
+            "tn": 3490,
+            "recall": 0.8982710092480901,
+            "fpr": 0.00654711073156846,
+            "f1": 0.9418212478920742
+          }
+        ],
+        "utility": 0.9515744477910767
+      }
+    ],
+    "selected": {
+      "level": 0.02,
+      "floor": -0.25,
+      "metrics": [
+        {
+          "tp": 2443,
+          "fp": 168,
+          "fn": 44,
+          "tn": 3345,
+          "recall": 0.9823080016083635,
+          "fpr": 0.04782237403928266,
+          "f1": 0.9584150647312671
+        },
+        {
+          "tp": 2346,
+          "fp": 107,
+          "fn": 141,
+          "tn": 3406,
+          "recall": 0.9433051869722557,
+          "fpr": 0.03045829775120979,
+          "f1": 0.9497975708502024
+        },
+        {
+          "tp": 2365,
+          "fp": 48,
+          "fn": 122,
+          "tn": 3465,
+          "recall": 0.9509449135504624,
+          "fpr": 0.013663535439795047,
+          "f1": 0.9653061224489796
+        }
+      ],
+      "utility": 0.9578395860101496
+    }
+  },
+  "overlap": {
+    "code": "c75a651be900783bc72d5e3db492f3592dd024e2d556c987af290f1331f85693",
+    "parent": "593c933a2404fbc9c66ebb67fcb504620b2e3d154b0abfcc507d0b49308d9358",
+    "plan": "3bf04a426ef7c0ff6d5774fc2137739e59cb67e41f0f1e03b059ae591b64018b",
+    "weights": "8bce10bbe647796f4c95f0c3dda2aa39d75e522d842b4d0b44b0614c11af6aba",
+    "activity": "dda0a09ccca27c911ab6bb59b027972c7cfbb9728fec1639091e15104d24de13",
+    "counts": {
+      "train": 2800,
+      "extra": 301,
+      "floor_dense": 286,
+      "open_yap_floor": 276,
+      "play_train": 400,
+      "play_val": 400
+    },
+    "cache": {
+      "train": "52834f1a13e66a047ee8b027cc4351c652be94a7b3a731dd314d011f8ddb8fd4",
+      "extra": "7247269e490810a982bb623db4f58324435cb3a9a1ad0f48c45f175bcb808332",
+      "floor_dense": "b26f03b386d2083d54458ac4dd38d33b08eef73a72341b70c36a69a362f04804",
+      "open_yap_floor": "aa23684bf5f2af45d411db8e3fc6809b5fcde9e6a99c20f51cd0b618dc7e14af",
+      "play_train": "9b4dd3cef7b869a4722f8e68052b7dba21c24c0d6361c19240a8f3e789048878",
+      "play_val": "0770ca8a2e9ef4c0d4eda1f904a746ddc704e7bff78d1f93c283fa21759ec96f"
+    },
+    "before": {
+      "floor_dense": {
+        "caught": 43,
+        "interruptions": 80,
+        "stops": 9,
+        "acknowledgments": 206
+      },
+      "open_yap_floor": {
+        "caught": 65,
+        "interruptions": 144,
+        "stops": 5,
+        "acknowledgments": 132
+      },
+      "extra": {
+        "caught": 9,
+        "interruptions": 53,
+        "stops": 16,
+        "acknowledgments": 248
+      },
+      "play_val": {
+        "caught": 0,
+        "interruptions": 0,
+        "stops": 3,
+        "acknowledgments": 400
+      }
+    },
+    "selected": {
+      "voice": false,
+      "ridge": 0.05,
+      "mix": 0.75,
+      "shift": -0.35,
+      "metrics": {
+        "floor_dense": {
+          "caught": 42,
+          "interruptions": 80,
+          "stops": 11,
+          "acknowledgments": 206
+        },
+        "open_yap_floor": {
+          "caught": 66,
+          "interruptions": 144,
+          "stops": 4,
+          "acknowledgments": 132
+        },
+        "extra": {
+          "caught": 11,
+          "interruptions": 53,
+          "stops": 16,
+          "acknowledgments": 248
+        },
+        "play_val": {
+          "caught": 0,
+          "interruptions": 0,
+          "stops": 1,
+          "acknowledgments": 400
+        }
+      },
+      "utility": 6
+    },
+    "qualified": 2,
+    "alternatives": [
+      4,
+      6
+    ]
+  },
+  "trial": {
+    "candidate": "23b7006ac1d97d56b0324e151ab291ccbe9ad0b24bcd331f113c2746789966bf",
+    "source": "593c933a2404fbc9c66ebb67fcb504620b2e3d154b0abfcc507d0b49308d9358",
+    "code": "ec493833e0dfb50d8f6be43973d2c8c5d09475a9039a5c4661a7580d83bb1a46",
+    "weights": "8bce10bbe647796f4c95f0c3dda2aa39d75e522d842b4d0b44b0614c11af6aba",
+    "vad": "dda0a09ccca27c911ab6bb59b027972c7cfbb9728fec1639091e15104d24de13",
+    "samples": 16,
+    "max_error": 3.110711390696963e-07,
+    "outputs": [
+      "end_of_turn",
+      "will_continue",
+      "backchannel",
+      "barge_in",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "echo",
+      "voice_activity"
+    ],
+    "defaults": {
+      "end_of_turn_threshold": 0.81,
+      "silence_slope": 3.0,
+      "hold_threshold": 0.5,
+      "max_hold_ms": 1500,
+      "barge_in_threshold": 0.5,
+      "echo_threshold": 0.5,
+      "reply_timeout_ms": 1500
+    },
+    "new_parameters": 20335
+  },
+  "confirm": {
+    "code": "87aed7601f4cd93868b1a53809540f38972d690cc8032ddb33b0778d208b9196",
+    "trial": "23b7006ac1d97d56b0324e151ab291ccbe9ad0b24bcd331f113c2746789966bf",
+    "parent": "593c933a2404fbc9c66ebb67fcb504620b2e3d154b0abfcc507d0b49308d9358",
+    "inputs": "0c530dcd40eadb60de7c84a9fab8f769ae7ab7c1336cffebd0da065d8a318b11",
+    "calls": 43,
+    "onsets": 1505,
+    "results": {
+      "300": {
+        "parent": {
+          "caught": 48,
+          "interruptions": 299,
+          "stops": 70,
+          "acknowledgments": 1206
+        },
+        "trial": {
+          "caught": 58,
+          "interruptions": 299,
+          "stops": 60,
+          "acknowledgments": 1206
+        },
+        "caught": {
+          "net": 10,
+          "gained": 11,
+          "lost": 1,
+          "pp_95": [
+            0.472,
+            5.624
+          ]
+        },
+        "stops": {
+          "net": -10,
+          "gained": 7,
+          "lost": 17,
+          "pp_95": [
+            -1.899,
+            0.082
+          ]
+        },
+        "pass": true
+      },
+      "500": {
+        "parent": {
+          "caught": 68,
+          "interruptions": 299,
+          "stops": 34,
+          "acknowledgments": 1206
+        },
+        "trial": {
+          "caught": 74,
+          "interruptions": 299,
+          "stops": 30,
+          "acknowledgments": 1206
+        },
+        "caught": {
+          "net": 6,
+          "gained": 7,
+          "lost": 1,
+          "pp_95": [
+            0.347,
+            3.742
+          ]
+        },
+        "stops": {
+          "net": -4,
+          "gained": 7,
+          "lost": 11,
+          "pp_95": [
+            -1.124,
+            0.349
+          ]
+        },
+        "pass": true
+      }
+    }
+  },
+  "vad-check": {
+    "code": "b2ab06dcddfa10b3bdd48fd2a0b35de40b5ecda5b7b2112a9dc64b2421e4336c",
+    "runtime": "23288d3b7842a336e9b82355281f199c5a9671a835cd9a4d344352bb7d87a84a",
+    "model": "23b7006ac1d97d56b0324e151ab291ccbe9ad0b24bcd331f113c2746789966bf",
+    "inputs": "df8c14ca04f9f6be5a8203ef0e34928b9ed79a2e996e763055b069fbc12a57bf",
+    "calls": 10,
+    "tracks": 20,
+    "packet_ms": 32,
+    "original": {
+      "tp": 4079,
+      "fp": 1209,
+      "fn": 96,
+      "tn": 19616,
+      "recall": 0.9770059880239521,
+      "fpr": 0.05805522208883553,
+      "f1": 0.8620944732114552
+    },
+    "noise10": {
+      "tp": 3963,
+      "fp": 782,
+      "fn": 212,
+      "tn": 20043,
+      "recall": 0.9492215568862276,
+      "fpr": 0.037551020408163265,
+      "f1": 0.8885650224215247
+    },
+    "quiet20": {
+      "tp": 3904,
+      "fp": 392,
+      "fn": 271,
+      "tn": 20433,
+      "recall": 0.9350898203592815,
+      "fpr": 0.018823529411764704,
+      "f1": 0.9217329713138944
+    },
+    "packet_ms_p50_p95": [
+      0.34329103073105216,
+      0.4725461651105433
+    ],
+    "negative": {
+      "silence": {
+        "frames": 312,
+        "positive": 0,
+        "events": 0
+      },
+      "white": {
+        "frames": 312,
+        "positive": 5,
+        "events": 2
+      },
+      "hum": {
+        "frames": 312,
+        "positive": 0,
+        "events": 0
+      }
+    },
+    "scripted": {
+      "eng": {
+        "n": 12,
+        "start": 12,
+        "end": 12,
+        "short_ack": 2,
+        "ack_start": 2,
+        "first_ms": [
+          64.0,
+          64.0,
+          128.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0
+        ]
+      },
+      "hin": {
+        "n": 12,
+        "start": 12,
+        "end": 12,
+        "short_ack": 2,
+        "ack_start": 2,
+        "first_ms": [
+          128.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0,
+          96.0,
+          64.0,
+          96.0,
+          64.0,
+          64.0,
+          64.0,
+          64.0
+        ]
+      }
+    },
+    "echo_only": {
+      "n": 24,
+      "triggers": 24
+    },
+    "paired": {
+      "playback_only": {
+        "n": 24,
+        "triggers": 0,
+        "early": 0
+      },
+      "barge": {
+        "n": 24,
+        "triggers": 24,
+        "early": 0
+      },
+      "ack": {
+        "n": 24,
+        "triggers": 24,
+        "early": 0
+      }
+    }
+  },
+  "vad-node-final": {
+    "code": "16b482bc1fe73a832e2e31c5486d69b51ee6cf3a76428404421c7e6b0b8dc930",
+    "node": "67b9cf03780e603f1f8596fb58f0b6060b72a79436736e7d032f287384542df4",
+    "client": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "compared": 1000,
+    "timing": [
+      {
+        "withRef": false,
+        "n": 490,
+        "p50_ms": 0.4965419999999767,
+        "p95_ms": 0.6072090000000117,
+        "max_ms": 1.6907919999999876
+      },
+      {
+        "withRef": true,
+        "n": 490,
+        "p50_ms": 0.700249999999869,
+        "p95_ms": 0.988790999999992,
+        "max_ms": 1.0689589999999498
+      }
+    ]
+  },
+  "node-final": {
+    "cpu": "Apple M2",
+    "threads": 4,
+    "n": 128,
+    "node": "v24.14.0",
+    "results": {
+      "smart": {
+        "p50_ms": 41.898,
+        "p95_ms": 54.602,
+        "worker_p50_ms": 38.63
+      },
+      "full": {
+        "p50_ms": 46.61,
+        "p95_ms": 57.184,
+        "worker_p50_ms": 43.49
+      },
+      "full_playback": {
+        "p50_ms": 48.547,
+        "p95_ms": 66.326,
+        "worker_p50_ms": 42.24
+      },
+      "prior": {
+        "p50_ms": 46.633,
+        "p95_ms": 58.245,
+        "worker_p50_ms": 43.11
+      }
+    }
+  },
+  "playback": {
+    "model": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "code": "e2d641b0d23d51e5cd8a420f89bd83308efcd43b5fca938cd683d0c46c669821",
+    "direct_full": {
+      "playback_only": {
+        "n": 24,
+        "echo_flags": 24,
+        "interrupts": 0
+      },
+      "barge": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 24
+      },
+      "ack": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 2
+      }
+    },
+    "direct": {
+      "n": 24,
+      "started": 0,
+      "echo_flags_at_end": 24,
+      "interrupt_at_end": 0
+    },
+    "room": {
+      "n": 24,
+      "started": 24,
+      "echo_flags_at_end": 22,
+      "interrupt_at_end": 0
+    }
+  },
+  "package": {
+    "code": "95c6939ae2c1353e5f8b3cabea2911d0655e3c95fb411657cca946a6f8461e19",
+    "sha256": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "source": "23b7006ac1d97d56b0324e151ab291ccbe9ad0b24bcd331f113c2746789966bf",
+    "probe": "5b53fa8eefdfdbceeccf0a6caee8ca778fa6d07384cde4663234ed2e009a72fc",
+    "bytes": 10325029,
+    "outputs": [
+      "end_of_turn",
+      "will_continue",
+      "backchannel",
+      "barge_in",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "echo",
+      "voice_activity"
+    ],
+    "changed_weights": 166,
+    "changed_biases": 1,
+    "removed_ops": 8,
+    "max_error": 3.5762786865234375e-07,
+    "compared": 62,
+    "inputs": "0c530dcd40eadb60de7c84a9fab8f769ae7ab7c1336cffebd0da065d8a318b11",
+    "results": {
+      "300": {
+        "caught": 58,
+        "interruptions": 299,
+        "stops": 60,
+        "acknowledgments": 1206
+      },
+      "500": {
+        "caught": 74,
+        "interruptions": 299,
+        "stops": 30,
+        "acknowledgments": 1206
+      }
+    }
+  },
+  "first_attempts": {
+    "vad-initial": {
+      "code": "a0010459df7ba41d90219dec229af7b9417713b5f7e94abeafe1c5d95f33c8ad",
+      "runtime": "c9c71baaba05d224bcb5d5f92ab224e06632b3afed6dea3d0372074f0b41cbb6",
+      "model": "5b53fa8eefdfdbceeccf0a6caee8ca778fa6d07384cde4663234ed2e009a72fc",
+      "inputs": "a0689f2ef473707a481ff60b06f562c6e1408cd4ffc76f3999ae5386a55cd457",
+      "calls": 12,
+      "tracks": 24,
+      "packet_ms": 32,
+      "original": {
+        "tp": 12276,
+        "fp": 2930,
+        "fn": 191,
+        "tn": 14603,
+        "recall": 0.9846795540226198,
+        "fpr": 0.16711344322135402,
+        "f1": 0.8872185885158819
+      },
+      "noise10": {
+        "tp": 11804,
+        "fp": 623,
+        "fn": 663,
+        "tn": 16910,
+        "recall": 0.9468196037539103,
+        "fpr": 0.03553299492385787,
+        "f1": 0.9483409656945448
+      },
+      "packet_ms_p50_p95": [
+        0.4381875041872263,
+        0.7382940500974655
+      ],
+      "negative": {
+        "silence": {
+          "frames": 312,
+          "positive": 0,
+          "events": 0
+        },
+        "white": {
+          "frames": 312,
+          "positive": 6,
+          "events": 2
+        },
+        "hum": {
+          "frames": 312,
+          "positive": 0,
+          "events": 0
+        }
+      },
+      "scripted": {
+        "eng": {
+          "n": 12,
+          "start": 12,
+          "end": 12,
+          "short_ack": 2,
+          "ack_start": 2,
+          "first_ms": [
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0
+          ]
+        },
+        "hin": {
+          "n": 12,
+          "start": 12,
+          "end": 12,
+          "short_ack": 2,
+          "ack_start": 2,
+          "first_ms": [
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0,
+            32.0
+          ]
+        }
+      },
+      "echo_only": {
+        "n": 24,
+        "triggers": 24
+      }
+    },
+    "vad-val": {
+      "code": "a0010459df7ba41d90219dec229af7b9417713b5f7e94abeafe1c5d95f33c8ad",
+      "runtime": "9fb1b401aaaea8d016593997dd059230e5985b7aaee6406b234a07d0fc68f476",
+      "model": "5b53fa8eefdfdbceeccf0a6caee8ca778fa6d07384cde4663234ed2e009a72fc",
+      "inputs": "a0689f2ef473707a481ff60b06f562c6e1408cd4ffc76f3999ae5386a55cd457",
+      "calls": 12,
+      "tracks": 24,
+      "packet_ms": 32,
+      "original": {
+        "tp": 12268,
+        "fp": 1688,
+        "fn": 199,
+        "tn": 15845,
+        "recall": 0.9840378599502687,
+        "fpr": 0.0962755945930531,
+        "f1": 0.9285849449343375
+      },
+      "noise10": {
+        "tp": 11779,
+        "fp": 608,
+        "fn": 688,
+        "tn": 16925,
+        "recall": 0.9448143097778134,
+        "fpr": 0.0346774653510523,
+        "f1": 0.9478554759797215
+      },
+      "packet_ms_p50_p95": [
+        0.19983400125056505,
+        0.22308295883703977
+      ],
+      "negative": {
+        "silence": {
+          "frames": 312,
+          "positive": 0,
+          "events": 0
+        },
+        "white": {
+          "frames": 312,
+          "positive": 6,
+          "events": 2
+        },
+        "hum": {
+          "frames": 312,
+          "positive": 0,
+          "events": 0
+        }
+      },
+      "scripted": {
+        "eng": {
+          "n": 12,
+          "start": 12,
+          "end": 12,
+          "short_ack": 2,
+          "ack_start": 2,
+          "first_ms": [
+            64.0,
+            64.0,
+            128.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0
+          ]
+        },
+        "hin": {
+          "n": 12,
+          "start": 12,
+          "end": 12,
+          "short_ack": 2,
+          "ack_start": 2,
+          "first_ms": [
+            128.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0
+          ]
+        }
+      },
+      "echo_only": {
+        "n": 24,
+        "triggers": 24
+      }
+    },
+    "vad-before-padding": {
+      "code": "b2ab06dcddfa10b3bdd48fd2a0b35de40b5ecda5b7b2112a9dc64b2421e4336c",
+      "runtime": "3e74c63ecdc338a7ff8e1d944d0078211f946c0f8957030710e601c5db837893",
+      "model": "23b7006ac1d97d56b0324e151ab291ccbe9ad0b24bcd331f113c2746789966bf",
+      "inputs": "df8c14ca04f9f6be5a8203ef0e34928b9ed79a2e996e763055b069fbc12a57bf",
+      "calls": 10,
+      "tracks": 20,
+      "packet_ms": 32,
+      "original": {
+        "tp": 4079,
+        "fp": 1209,
+        "fn": 96,
+        "tn": 19616,
+        "recall": 0.9770059880239521,
+        "fpr": 0.05805522208883553,
+        "f1": 0.8620944732114552
+      },
+      "noise10": {
+        "tp": 3963,
+        "fp": 782,
+        "fn": 212,
+        "tn": 20043,
+        "recall": 0.9492215568862276,
+        "fpr": 0.037551020408163265,
+        "f1": 0.8885650224215247
+      },
+      "quiet20": {
+        "tp": 3904,
+        "fp": 392,
+        "fn": 271,
+        "tn": 20433,
+        "recall": 0.9350898203592815,
+        "fpr": 0.018823529411764704,
+        "f1": 0.9217329713138944
+      },
+      "packet_ms_p50_p95": [
+        0.2686249790713191,
+        0.3641690767835825
+      ],
+      "negative": {
+        "silence": {
+          "frames": 312,
+          "positive": 0,
+          "events": 0
+        },
+        "white": {
+          "frames": 312,
+          "positive": 5,
+          "events": 2
+        },
+        "hum": {
+          "frames": 312,
+          "positive": 0,
+          "events": 0
+        }
+      },
+      "scripted": {
+        "eng": {
+          "n": 12,
+          "start": 12,
+          "end": 12,
+          "short_ack": 2,
+          "ack_start": 2,
+          "first_ms": [
+            64.0,
+            64.0,
+            128.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0
+          ]
+        },
+        "hin": {
+          "n": 12,
+          "start": 12,
+          "end": 12,
+          "short_ack": 2,
+          "ack_start": 2,
+          "first_ms": [
+            128.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0,
+            96.0,
+            64.0,
+            96.0,
+            64.0,
+            64.0,
+            64.0,
+            64.0
+          ]
+        }
+      },
+      "echo_only": {
+        "n": 24,
+        "triggers": 24
+      },
+      "paired": {
+        "playback_only": {
+          "n": 24,
+          "triggers": 19,
+          "early": 0
+        },
+        "barge": {
+          "n": 24,
+          "triggers": 24,
+          "early": 19
+        },
+        "ack": {
+          "n": 24,
+          "triggers": 24,
+          "early": 19
+        }
+      }
+    },
+    "node": {
+      "cpu": "Apple M2",
+      "threads": 4,
+      "n": 128,
+      "node": "v24.14.0",
+      "results": {
+        "smart": {
+          "p50_ms": 42.808,
+          "p95_ms": 57.291,
+          "worker_p50_ms": 39.64
+        },
+        "full": {
+          "p50_ms": 46.452,
+          "p95_ms": 59.256,
+          "worker_p50_ms": 43.44
+        },
+        "full_playback": {
+          "p50_ms": 49.204,
+          "p95_ms": 65.907,
+          "worker_p50_ms": 42.84
+        },
+        "prior": {
+          "p50_ms": 46.189,
+          "p95_ms": 61.18,
+          "worker_p50_ms": 42.94
+        }
+      }
+    }
+  },
+  "plan_file": "{\n \"parent\":\"593c933a2404fbc9c66ebb67fcb504620b2e3d154b0abfcc507d0b49308d9358\",\n \"date\":\"2026-12-14\",\n \"vad\":\"Distill causal speech activity from the local Silero model. Use validation from task, support and Open Yap for selection. Report final proxy agreement on clips from the 10 additional otoSpeech calls and negative controls. No claim of human labels or tested production replacement.\",\n \"floor\":\"Train with otoSpeech 280h train, earlier training sources and simulated echo. Use development overlaps from task, support, Open Yap and the previous 10 calls for selection. Reserve all 43 earlier otoSpeech 280h validation calls for an interruption comparison after freezing. These calls have previously been used in turn experiments. Primary at 500ms, more interruptions detected with no more false stops under simulated echo. Secondary at 300ms. Preserve .5 threshold and all ten previous outputs. Do not promote a failing edit.\"\n}\n",
+  "files": {
+    "training/model/activity_build.py": "a4b72d41e11b6ceff624d35c510950efeca37075fea0bf40b43ee86abf24d110",
+    "training/model/overlap_cache.py": "60048d0bb2548ee7be0a653e3993bece96b6f4aa10b4ff8d14ed03aef063a90d",
+    "training/model/activity_select.py": "98e7d8770e9c4caedacf30efd50914e902acb808ee1eb57033d26b226925764b",
+    "python/cuewise/vad.py": "23288d3b7842a336e9b82355281f199c5a9671a835cd9a4d344352bb7d87a84a",
+    "python/cuewise/runtime.py": "6031ad45b8b9a33f8a06185c65a88c2e90f7d99af8730455e1a23c531ea93d8e",
+    "python/cuewise/worker.py": "e5028c8070b66f30641210b4e7365855bf113456568bcd58d55f09fd17fef241",
+    "js/voice.mjs": "d3321a9df10cf4a761967962222b7dd7b152e24b5a7e9d10d3f14827fa644fde",
+    "js/cuewise.mjs": "e790fcdcdae002176fd12cda7c639ff291249b9cd32c6bca6acb949904eb3679",
+    "js/full-latency.mjs": "459305c544169e41c5dcb920434229731a1ae65a795d4c4877a6f868e57b7dea",
+    "js/vad-replay.mjs": "67b9cf03780e603f1f8596fb58f0b6060b72a79436736e7d032f287384542df4",
+    "eval/node_windows.py": "b39d2799b8426729bd30d22294bfe4a15eee318a701fb35f0f67e8e018061387",
+    "eval/activity_report.py": "73623d3d3d2d01722b78c3d0871f172c4d9daa6fefd83e281611724e6503c148"
+  }
+}

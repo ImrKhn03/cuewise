@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import itertools
 import json
 import sys
@@ -47,12 +48,13 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
 
+from .integrity import SplitGuard, record_sources, training_sources
 from . import outside
 from . import report as run_report
-from .network import N_FRAMES, N_MELS, CuewiseNet
+from .network import N_FRAMES, N_MELS, CuewiseNet, net_for
 from .train import NEW_HEADS, collate, parse_manifests, pick_device, score, val_sets, validate
 from .warm_start import load_smart_turn
-from .weightspace import State, apply, combine, interference, relative_change, scaled, task_vector, ties
+from .weightspace import State, apply, combine, interference, relative_change, scaled, task_vector, ties, require_compatible
 
 METHODS = ("linear", "soup", "ties")
 RECIPE_KEYS = {"out", "base", "method", "validate", "data_dir", "test_sets", "manifest_root", "lambda", "density",
@@ -196,14 +198,21 @@ def assemble(base: State, body_change: State, states: dict[str, State], recipe: 
 def choose(rows: list[dict], guard: dict[str, float]) -> str | None:
     """The best-scoring candidate that meets every guard rail (marks the others' `rejected`); None if none does."""
     for row in rows:
-        row["rejected"] = [f"{name} {row['sets'][name]:.4f} < {minimum:g}" for name, minimum in guard.items()
-                           if name in row["sets"] and row["sets"][name] < minimum]
+        row["rejected"] = [] if math.isfinite(row["score"]) else ["non-finite score"]
+        for name, minimum in guard.items():
+            value = row["sets"].get(name)
+            if value is None or not math.isfinite(value) or not math.isfinite(minimum):
+                row["rejected"].append(f"{name} missing or non-finite")
+            elif value < minimum:
+                row["rejected"].append(f"{name} {value:.4f} < {minimum:g}")
     passing = [row for row in rows if not row["rejected"]]
     return max(passing, key=lambda row: row["score"])["label"] if passing else None
 
 
 def search(recipe: Recipe, base: State, states: dict[str, State], evaluate) -> dict:
     """Score the references and every candidate with `evaluate(state) -> train.validate result`; pick one."""
+    for state in states.values():
+        require_compatible(base, state)
     vectors = {name: task_vector(base, state, recipe.fresh_heads) for name, state in states.items()}
 
     def row(label: str, state: State, **extra) -> dict:
@@ -222,9 +231,10 @@ def search(recipe: Recipe, base: State, states: dict[str, State], evaluate) -> d
 
 
 def used(recipe: Recipe, settings: dict) -> list[str]:
-    """The ingredients that are really in a build: a scale of 0 leaves a run out, so its data is not in the model."""
+    """The ingredients that are really in a build: a copied head contributes even at zero body scale."""
     names = [item.name for item in recipe.ingredients]
-    return names if recipe.method == "ties" else [n for n in names if settings["scales"][n] * settings["lambda"] != 0]
+    return [n for n in names if n in recipe.heads.values() or AVERAGE in recipe.heads.values()
+            or (settings["lambda"] != 0 and (recipe.method == "ties" or settings["scales"][n] != 0))]
 
 
 def lineage(run: Path, config: dict) -> list[tuple[Path, dict]]:
@@ -384,13 +394,21 @@ def main() -> None:
         if set(state) != set(base):
             raise ValueError(f"Ingredient {name} and the base have different tensors: {sorted(set(state) ^ set(base))[:5]}")
 
+        require_compatible(base, state)
+
     sets = val_sets(parse_manifests(recipe.validate), recipe.data_dir, recipe.limit)
+    guard = SplitGuard(r for ds in sets.values() for r in ds.records)
+    for item in recipe.ingredients:
+        if not item.outside:
+            guard.checkpoint(item.checkpoint)
+        else:
+            print(f"{item.name}: outside training data not independently verified", flush=True)
     missing = set(recipe.guard) - set(sets)
     if missing:
         raise ValueError(f"[guard] names sets that are not validated: {', '.join(sorted(missing))}")
     loaders = cached({name: DataLoader(ds, batch_size=recipe.batch, num_workers=args.workers, collate_fn=collate)
                       for name, ds in sets.items()})
-    model = CuewiseNet(complete_head=complete_head).to(device)
+    model = net_for(base).to(device)
 
     def evaluate(state: State) -> dict:
         model.load_state_dict(state)
@@ -411,6 +429,12 @@ def main() -> None:
     smart_turn = smart_turn_of(recipe, sources)
     vectors = {name: task_vector(base, state, recipe.fresh_heads) for name, state in states.items()}
     torch.save(assemble(base, change(recipe, vectors, best["settings"]), states, recipe), recipe.out / "best.pt")
+    included = [i for i in recipe.ingredients if i.name in used(recipe, best["settings"])]
+    if included and not any(i.outside for i in included):
+        sources_used = set().union(*(training_sources(i.checkpoint) for i in included))
+        if recipe.base.name not in ("start.pt", "open-start.pt") and recipe.base.suffix == ".pt":
+            sources_used |= training_sources(recipe.base)
+        record_sources(recipe.out / "best.pt", sources_used)
     trained_on = sorted({part for name in used(recipe, best["settings"]) for part in (sources[name]["trained_on"] or "").split(",") if part})
     (recipe.out / "config.json").write_text(json.dumps({
         "manifests": recipe.validate, "data_dir": str(recipe.data_dir), "warm_start": str(smart_turn or recipe.base), "batch": recipe.batch,

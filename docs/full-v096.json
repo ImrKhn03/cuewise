@@ -1,0 +1,726 @@
+{
+  "plan": {
+    "date": "2026-12-16",
+    "source": "datahiveai/en-us-conversations-sample",
+    "revision": "25b2acb386968b67b373c663d537a8fc527a3a52",
+    "purpose": "New English replay with local timing labels. No human-labeled agent claims. Ignore transcripts. No fitting, steering or configuration selection on these calls.",
+    "selection": "Take recordings in filename order if neither anonymous ID has been included yet. Keep at most 40 valid interruption and acknowledgment events per call combined, sorted by the hash of the event ID. Require complete audio from 8 s before the 500 ms read to 800 ms after onset.",
+    "comparisons": "v0.9.4 and first v0.9.5 donor transfer on the same 500 ms reads. Evaluate conversational playback and unrelated scripted playback separately. Measure onset timing using streaming VAD and the effect of the 800 ms follow-up. Log all attempts. Existing v0.9.4 remains the default.",
+    "candidate": "Program frozen evidence for a second decision at 800 ms. Preserve earlier decisions, use development calls only for selection. Compare both single and cumulative stops with v0.9.4 at the same schedule. No additional false stops or missed interruptions on either playback condition. Report any tradeoffs. Test echo-only controls separately.",
+    "primary": "Cumulative interruption recall after reads at 500 and 800 ms under unrelated synthetic playback, with no increase in acknowledgment stops compared with v0.9.4 at both reads. Require improvement in recall here, no loss on partner playback and no extra stops on playback-only controls. Log single-read and matched-schedule results. No automatic cancellation or promotion."
+  },
+  "freeze": {
+    "files": {
+      "runs/full-v094/timed/cuewise-full.onnx": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+      "runs/full-v095/candidate/cuewise-full.onnx": "cea8eee8734a57bc178d3eec467e76d82ac0bfa85258261e5a1c2b8a344c155a",
+      "runs/full-v096/plan.json": "e18aaf2da162dd20a5c4b4fcf2bc3506cfaf5827ad543c94f3cf4f46b3968b20",
+      "training/model/intent_copy.py": "69be51dedffe167b464679d8fce56bf23aee19f1c8e2cbfbf5a0edd5f6b40f99",
+      "training/model/late_transfer.py": "e59419330cd3c54033b70387c9cc133bd606c391a541b36a1e1958b860e8822e",
+      "training/model/echoed.py": "e9b5dd87982eb888f4f273228e92a3be7aef88c9ae2ee63abf8413c30b93e729",
+      "training/model/echo_data.py": "3cd5f8568cd267cb73b0e1bc0a6726efbe00e1ce2dba871f151310f42a7d61fd",
+      "training/model/data.py": "26cdc651f9f1355c5c15ced3fe06ce240abfdc29dd4363208ff73921c60d4510",
+      "eval/late_cases.py": "5739e1827ea13b134e833e3c0e9c80b79e872b87cc1483d38a704f7f048c1652",
+      "eval/intent_screen.py": "829d71e4ed3717064e1beb81580b70007175c94d0bbfd80bceb0cf65a88d4d99",
+      "python/cuewise/_intent.py": "9214a953735f03f7ec88e92bec65c768eda76027bd948a5bcbfc7c3527e5c13d",
+      "python/cuewise/_whisper_features.py": "f82c89535ef9b1ad77b50a91a0467d958da86a9b84b29eb4bd51f6145e6a6b7c",
+      "eval/late_dev.py": "e0607c8f1ec2eb6b7de9b5829df6ebcef7bfaa1155523dd42c963ae2803f669c"
+    },
+    "donor": "3e5d47740e5f75211cc78c5df701be9afe7b76c4115144212a18598766909240",
+    "protocol": "Frozen Full timed 500 ms read, followed by an optional new 800 ms read. Use the maximum or average donor intent over 100, 200, 400 or 800 ms and late donor activity. Search additive log odds, no training. Favor the largest minimum cumulative gain across both playback types under no worse cumulative false stop and recall counts per development group, including forced playback controls. Confirm on DataHive only once."
+  },
+  "fresh": {
+    "code": "b7af0c479f3f90201a73547c21c5c79103ec7d019a5f45134faa1cb8a0a11340",
+    "plan": "e18aaf2da162dd20a5c4b4fcf2bc3506cfaf5827ad543c94f3cf4f46b3968b20",
+    "vad": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+    "metadata": "3af7a80fb4a4441918285d75f684fa399aeca969846c2fcfd122960596b9ce32",
+    "sessions": 31,
+    "speakers": 62,
+    "audio": {
+      "en_000001.ogg": "ca9d0d11341a12ca989b65ae926aae006d2cd8b80ae998119d0fb2b8cfe01924",
+      "en_000002.ogg": "58045cf0c244258892c9c875aa835456838e52e3094b37bdd9bcdaea3a2cddca",
+      "en_000003.ogg": "d5e42f7165cff6dabfe2b44a2865435311aaa999336aa3d1cf6a3fa78dc01559",
+      "en_000004.ogg": "a179aef23cf0562e215739818e82dcb187a6544ef6137b1ed748123004c84b6c",
+      "en_000005.ogg": "8f6098b5cd299bfe4db72ce9fc12f708f49db24eae8b1dcbc5b089dd48ba0a5a",
+      "en_000006.ogg": "f6f744fc23d35985b6acad9fde900270bbf2c969649efa70036961182cdb5f1b",
+      "en_000007.ogg": "d8c95842707866baeaaaa17f1cba55f7c7c333c6a82a78562a697e289a48de32",
+      "en_000008.ogg": "97a12df6d1ab5d5321dbc9a13012c6418d82900603e6e1d524dc8c27cda47348",
+      "en_000010.ogg": "c86edcceb0ee83c27a406c1c3613f895f78b10e08c9b754211d8316dc8fd7501",
+      "en_000011.ogg": "b5da4c382864ae4fd5171baa0c2904a485386cea9b5db6d6898595e274d1fb40",
+      "en_000012.ogg": "24128f09bdf9d389aa356c0a978c5d40898ba7f5b739bcb1c86e9f4ced969517",
+      "en_000013.ogg": "01dba432a9c7f6d80c550193d582171189a83a0d8dc269554c71eeebe63f29f5",
+      "en_000014.ogg": "bc130375198c10afbda74a4c0c089edacb333189297efdc5f87fb2f18c33b068",
+      "en_000015.ogg": "8eedd72654becc8c23c4a1b930254f04b5b557ff210dd590036a9869b444291d",
+      "en_000016.ogg": "3c480f4067aff7f3b10e6f648356e73615cdd2586dc1bb64aa42835a02e19eb2",
+      "en_000017.ogg": "dfe1f0aece867a78ae6b8d1b72c76bd5ff423320c8b43aaa1aacc61aac0d6c91",
+      "en_000018.ogg": "95d525c276206b0abe3805647566f90efef09f13ed6bdfa8bacd3d01e8f1efaa",
+      "en_000019.ogg": "cc4a764966364b918649241a42c49674af5d5b0a278f0815d8a2353754c873a8",
+      "en_000020.ogg": "b40a18ed11ae4ae7823a450a92cd48cd312b866c276fe9b32a0172d9b83ad323",
+      "en_000021.ogg": "19d2b87a937eee7981ce1d6f0d60fb37dd9d410e174196eecc4528802558d53a",
+      "en_000023.ogg": "fef1cbbb7d90007168b7b52d66b775d7b50e639a4ede63f82e09fdb47ad9b2d0",
+      "en_000024.ogg": "bd48ae35161da29a6e7b92ff7a90f56df0bd5b2dd597b6790f9a71daab413b88",
+      "en_000025.ogg": "d5eb5e405ac9c7c7c147f0ad626e6fa544cc8861d454545cda95a26de66fa021",
+      "en_000027.ogg": "9ebb5ac12d0fde468e70a43ae57ccedfeed897fc6af8ba43fc8f2c4ed9dfb8cb",
+      "en_000029.ogg": "3a8ccb715357d44de0eff5f4048b7111a7c47e17088c999900e018372bed544e",
+      "en_000030.ogg": "4784487835fad575fa9656676887caff4d8c09084a2c454ed3de7a5a40128b3c",
+      "en_000031.ogg": "83caa9f8676dd4f893b0772d9e59a547b43228123d3369b5044b8f0e2c9757f9",
+      "en_000032.ogg": "e3844011baa87e496cac5bd3252138860ac43bce9d7818ee73c5b5bc6e0bc0c1",
+      "en_000033.ogg": "55de43bc43db6ef196a8fb3cbec5e543d083635ce1ff13db8e1fb5d371bdf8e5",
+      "en_000035.ogg": "b66c54a03e52721d48fbdd6de3aed99e7a48e033cb03e98a45d327ee8ba0d616",
+      "en_000036.ogg": "67eac21d9569f565561ac41a8b39a5d4f92bf98046fb82a7d086b6180129d079"
+    },
+    "seconds": 14319.100000000002,
+    "manifest": "997d951ac599b5060efdc14dfd86f806f577f57721d79a3b574fef1d15451bca"
+  },
+  "dev": {
+    "code": "e0607c8f1ec2eb6b7de9b5829df6ebcef7bfaa1155523dd42c963ae2803f669c",
+    "inputs": {
+      "floor_dense": "e7651bbb38b2351172168a9cb80be87e913173a57e67373d57e55b33f082e77c",
+      "open_yap_floor": "2f4f42df3fdfe84ff5b0afda0f175b633b37eb2a8e8c2024a2ab3d5f536dda63",
+      "extra": "f0f49bfffc7b296caed91d9b72e9e3f50843df0773ae72769ab03c9cb45e57b2",
+      "play": "3263054038c82722724739b7d86548b1eb8c07d6f6fc0ebcc672a70a574cbff6"
+    },
+    "files": {
+      "floor_dense_partner": "4accb0f870689098223c953d75e17491a7a866dcbcb609891e1e3e1af3c88e4c",
+      "floor_dense_synthetic": "18594e1da28785affeeb6a68bc20060701663115bf3e1c8f5963251179527e68",
+      "open_yap_floor_partner": "b002eb01904008e8a260ae4315522ab619ea3a434ae7afa99a0a4ebc5595ccc8",
+      "open_yap_floor_synthetic": "8b007e10366571c0a42b3e43c688749b18c691118244b7174bf54fd285bb718b",
+      "extra_partner": "2486695e8537de9a089c54b9516a314d5ea3a3194f77c1bcc261c036d3ea67a2",
+      "extra_synthetic": "6f5506c7116eb5535eb551199ba2eb3c687785087921a05d2bad33ab10e7fb47",
+      "play_room": "459b5e29169efd24315fa90bf8d1a26bba17ef327d8fb923cf47fd663a5891b5"
+    },
+    "freeze": "d94679676f895f031cd64bc1f80ccf27101a7177a9b2fd220ecf579c281ee23f"
+  },
+  "choice": {
+    "rank": [
+      21,
+      20,
+      70,
+      -2.4,
+      -4.55
+    ],
+    "choice": {
+      "frames": 20,
+      "mode": "max",
+      "weight": 2.0,
+      "activity": 0.4,
+      "bias": -4.55
+    },
+    "qualified": 1172,
+    "baseline": {
+      "floor_dense_partner": {
+        "positive": 78,
+        "negative": 205,
+        "caught": 51,
+        "stops": 18,
+        "late_caught": 46,
+        "late_stops": 9
+      },
+      "floor_dense_synthetic": {
+        "positive": 78,
+        "negative": 205,
+        "caught": 23,
+        "stops": 21,
+        "late_caught": 19,
+        "late_stops": 14
+      },
+      "open_yap_floor_partner": {
+        "positive": 143,
+        "negative": 132,
+        "caught": 81,
+        "stops": 7,
+        "late_caught": 68,
+        "late_stops": 2
+      },
+      "open_yap_floor_synthetic": {
+        "positive": 143,
+        "negative": 132,
+        "caught": 59,
+        "stops": 24,
+        "late_caught": 36,
+        "late_stops": 16
+      },
+      "extra_partner": {
+        "positive": 53,
+        "negative": 248,
+        "caught": 23,
+        "stops": 14,
+        "late_caught": 18,
+        "late_stops": 5
+      },
+      "extra_synthetic": {
+        "positive": 53,
+        "negative": 248,
+        "caught": 12,
+        "stops": 50,
+        "late_caught": 9,
+        "late_stops": 29
+      },
+      "play_room": {
+        "positive": 0,
+        "negative": 400,
+        "caught": 0,
+        "stops": 1,
+        "late_caught": 0,
+        "late_stops": 1
+      }
+    },
+    "candidate": {
+      "floor_dense_partner": {
+        "positive": 78,
+        "negative": 205,
+        "caught": 55,
+        "stops": 17,
+        "late_caught": 49,
+        "late_stops": 6
+      },
+      "floor_dense_synthetic": {
+        "positive": 78,
+        "negative": 205,
+        "caught": 36,
+        "stops": 18,
+        "late_caught": 31,
+        "late_stops": 9
+      },
+      "open_yap_floor_partner": {
+        "positive": 143,
+        "negative": 132,
+        "caught": 97,
+        "stops": 7,
+        "late_caught": 93,
+        "late_stops": 3
+      },
+      "open_yap_floor_synthetic": {
+        "positive": 143,
+        "negative": 132,
+        "caught": 87,
+        "stops": 11,
+        "late_caught": 78,
+        "late_stops": 2
+      },
+      "extra_partner": {
+        "positive": 53,
+        "negative": 248,
+        "caught": 24,
+        "stops": 14,
+        "late_caught": 18,
+        "late_stops": 4
+      },
+      "extra_synthetic": {
+        "positive": 53,
+        "negative": 248,
+        "caught": 20,
+        "stops": 47,
+        "late_caught": 15,
+        "late_stops": 24
+      },
+      "play_room": {
+        "positive": 0,
+        "negative": 400,
+        "caught": 0,
+        "stops": 0,
+        "late_caught": 0,
+        "late_stops": 0
+      }
+    },
+    "code": "46634c1a08d8ee52a292c6901f1af54e2ec826e4b3149112c23592aa0ceee256",
+    "dev": "a0e4f5437b36fd46de3d5c79c9420a866f8c71ffa8e0e7b86271f501cfa07b28"
+  },
+  "trial": {
+    "code": "ed434a88fc49c70c6df32dc68ca7f26b5af2604cbc3fd4f6f4a9a4a5c3691f46",
+    "model": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb",
+    "parent": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+    "choice": "a64ca2a3e75d4dda3e25c4b07c1f2b7b3318b645e59f7ce425e16dc76f5d9fbc",
+    "bytes": 14315745,
+    "outputs": [
+      "end_of_turn",
+      "will_continue",
+      "backchannel",
+      "barge_in",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "echo",
+      "voice_activity"
+    ]
+  },
+  "replay": {
+    "code": {
+      "eval/late_replay.py": "092461e44838cbf8e076fb4c28220ee8fec2dfb4d7506ffd7789e3d87cc399f6",
+      "python/cuewise/runtime.py": "6ac6301c4ac4b0e8edd0bfd88de2e39f87c8b86fe56ca533bbb9be6fce2dc642",
+      "python/cuewise/vad.py": "646e8d68c04e7cdcf04badfeda936f428ad6ec4d52e5dcbc86a74fc5b9fae9be",
+      "python/cuewise/_intent.py": "9214a953735f03f7ec88e92bec65c768eda76027bd948a5bcbfc7c3527e5c13d",
+      "eval/late_cases.py": "5739e1827ea13b134e833e3c0e9c80b79e872b87cc1483d38a704f7f048c1652",
+      "training/prepare_derived.py": "5a9c6aa6f119de1e36a1628a0c8f9703987d88cd6cad206cdf7335d1053026f6",
+      "training/prepare_duplex.py": "be5a2ebea7fbf1e74d3da8ca9d9ed6ce382e8dd6f817374e4975d3e023e47999",
+      "training/labels.py": "30c24315cf2b57f3dda86e7845a58f1045a3ce5223aba9f2f74d8ec4385feae9"
+    },
+    "trial": "9b82d5db05711e18110babc0b987bee1fa6647cb49ac3817740c2af34b6624fa",
+    "fresh": "cfa987bee60d9b9f88787b7d06a2194aadb308a810745c0978ab357cf2136cfb",
+    "calls": 31,
+    "manifest": "7ec50150d0a9b456356e123f1d09504fbd07ea636825f06a6e275d8082f737c4",
+    "room": {
+      "count": 297,
+      "sha": "fca39d6c1ca904c84584993f839a83fa930647bcfa1aae2e3ec270b9c33c2a7c"
+    },
+    "graphs": [
+      "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+      "cea8eee8734a57bc178d3eec467e76d82ac0bfa85258261e5a1c2b8a344c155a",
+      "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+    ],
+    "outputs": [
+      "end_of_turn",
+      "will_continue",
+      "backchannel",
+      "barge_in",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "echo",
+      "voice_activity"
+    ],
+    "synthetic": {
+      "count": 431,
+      "sha": "8373d170e51abdde4e53350046ccd4a862a9cd4e875644b149bc477cd35fd339"
+    },
+    "partner": {
+      "count": 431,
+      "sha": "d2ff7de66ef87eb75d96470d959e7595b60cedfc8466566aa0a2dd69ad5e206e"
+    }
+  },
+  "scripts": {
+    "code": "02bf456a06df4727e5efdf108a71a3958c71daacabcef1e3d5519e928e10f991",
+    "parent": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+    "model": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb",
+    "default": {
+      "playback_only": {
+        "n": 24,
+        "echo_flags": 24,
+        "interrupts": 0
+      },
+      "barge": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 24
+      },
+      "ack": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 2
+      }
+    },
+    "timed": {
+      "eng_playback_only": {
+        "n": 24,
+        "early": 0,
+        "parent": 0,
+        "candidate": 0
+      },
+      "eng_barge": {
+        "n": 24,
+        "early": 13,
+        "parent": 13,
+        "candidate": 15
+      },
+      "eng_ack": {
+        "n": 24,
+        "early": 0,
+        "parent": 1,
+        "candidate": 1
+      },
+      "hin_playback_only": {
+        "n": 24,
+        "early": 3,
+        "parent": 3,
+        "candidate": 3
+      },
+      "hin_barge": {
+        "n": 24,
+        "early": 10,
+        "parent": 11,
+        "candidate": 17
+      },
+      "hin_ack": {
+        "n": 24,
+        "early": 3,
+        "parent": 4,
+        "candidate": 4
+      }
+    }
+  },
+  "room_input_digest": "1569b37a33edf95e4d7489671f8986ee95fd18045c186424c70e120bb5ba8249",
+  "results": {
+    "partner": {
+      "calls": 31,
+      "positive": 121,
+      "negative": 310,
+      "echo": 56,
+      "base500": {
+        "caught": 57,
+        "stops": 18
+      },
+      "v095_500": {
+        "caught": 60,
+        "stops": 18
+      },
+      "base800": {
+        "caught": 63,
+        "stops": 9
+      },
+      "v096_800": {
+        "caught": 72,
+        "stops": 8
+      },
+      "base": {
+        "caught": 76,
+        "stops": 26
+      },
+      "v096": {
+        "caught": 79,
+        "stops": 21
+      },
+      "detection": {
+        "added": 8,
+        "removed": 5,
+        "delta_pp": 2.479,
+        "paired_bootstrap_95_pp": [
+          -4.082,
+          7.895
+        ]
+      },
+      "false_stops": {
+        "added": 1,
+        "removed": 6,
+        "delta_pp": -1.613,
+        "paired_bootstrap_95_pp": [
+          -3.347,
+          -0.365
+        ]
+      },
+      "stream": {
+        "n": 238,
+        "speaking_at_onset": 235,
+        "starts_by_500": 5,
+        "starts_by_800": 15,
+        "any_activity": 238,
+        "start_lag_median_ms": 64.0
+      },
+      "room_guard": {
+        "n": 238,
+        "speaking_at_onset": 103,
+        "starts_by_500": 149,
+        "starts_by_800": 169,
+        "any_activity": 237,
+        "start_lag_median_ms": 64.0
+      }
+    },
+    "synthetic": {
+      "calls": 31,
+      "positive": 121,
+      "negative": 310,
+      "echo": 74,
+      "base500": {
+        "caught": 29,
+        "stops": 41
+      },
+      "v095_500": {
+        "caught": 46,
+        "stops": 38
+      },
+      "base800": {
+        "caught": 34,
+        "stops": 38
+      },
+      "v096_800": {
+        "caught": 60,
+        "stops": 23
+      },
+      "base": {
+        "caught": 46,
+        "stops": 65
+      },
+      "v096": {
+        "caught": 64,
+        "stops": 58
+      },
+      "detection": {
+        "added": 22,
+        "removed": 4,
+        "delta_pp": 14.876,
+        "paired_bootstrap_95_pp": [
+          6.897,
+          21.127
+        ]
+      },
+      "false_stops": {
+        "added": 6,
+        "removed": 13,
+        "delta_pp": -2.258,
+        "paired_bootstrap_95_pp": [
+          -5.178,
+          0.943
+        ]
+      },
+      "stream": {
+        "n": 238,
+        "speaking_at_onset": 224,
+        "starts_by_500": 14,
+        "starts_by_800": 22,
+        "any_activity": 238,
+        "start_lag_median_ms": 48.0
+      },
+      "room_guard": {
+        "n": 238,
+        "speaking_at_onset": 142,
+        "starts_by_500": 117,
+        "starts_by_800": 162,
+        "any_activity": 237,
+        "start_lag_median_ms": 64.0
+      }
+    },
+    "room": {
+      "calls": 31,
+      "positive": 0,
+      "negative": 297,
+      "echo": 234,
+      "base500": {
+        "caught": 0,
+        "stops": 2
+      },
+      "v095_500": {
+        "caught": 0,
+        "stops": 2
+      },
+      "base800": {
+        "caught": 0,
+        "stops": 2
+      },
+      "v096_800": {
+        "caught": 0,
+        "stops": 1
+      },
+      "base": {
+        "caught": 0,
+        "stops": 3
+      },
+      "v096": {
+        "caught": 0,
+        "stops": 2
+      },
+      "detection": null,
+      "false_stops": {
+        "added": 0,
+        "removed": 1,
+        "delta_pp": -0.337,
+        "paired_bootstrap_95_pp": [
+          -1.034,
+          0.0
+        ]
+      },
+      "stream": {
+        "n": 297,
+        "speaking_at_onset": 136,
+        "starts_by_500": 60,
+        "starts_by_800": 108,
+        "any_activity": 213,
+        "start_lag_median_ms": 224.0
+      },
+      "room_guard": {
+        "n": 297,
+        "speaking_at_onset": 61,
+        "starts_by_500": 79,
+        "starts_by_800": 113,
+        "any_activity": 146,
+        "start_lag_median_ms": 192.0
+      }
+    }
+  },
+  "passed_counts": true,
+  "timing": {
+    "raw0": {
+      "mode": "raw",
+      "cpu": "Apple M2",
+      "node": "v24.14.0",
+      "threads": 4,
+      "n": 128,
+      "reverse": 0,
+      "hashes": {
+        "reference": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+        "full": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+      },
+      "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+      "results": {
+        "full": {
+          "p50_ms": 20.681,
+          "p95_ms": 25.509
+        },
+        "reference": {
+          "p50_ms": 21.036,
+          "p95_ms": 23.873
+        }
+      },
+      "wins": 64,
+      "one_minute_load": [
+        5.01806640625,
+        5.3369140625
+      ]
+    },
+    "raw1": {
+      "mode": "raw",
+      "cpu": "Apple M2",
+      "node": "v24.14.0",
+      "threads": 4,
+      "n": 128,
+      "reverse": 1,
+      "hashes": {
+        "reference": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+        "full": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+      },
+      "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+      "results": {
+        "full": {
+          "p50_ms": 21.963,
+          "p95_ms": 25.811
+        },
+        "reference": {
+          "p50_ms": 21.28,
+          "p95_ms": 26.413
+        }
+      },
+      "wins": 65,
+      "one_minute_load": [
+        5.26220703125,
+        5.24072265625
+      ]
+    },
+    "pause0": {
+      "mode": "pause",
+      "cpu": "Apple M2",
+      "node": "v24.14.0",
+      "threads": 4,
+      "n": 128,
+      "reverse": 0,
+      "hashes": {
+        "reference": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+        "full": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+      },
+      "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+      "results": {
+        "full": {
+          "p50_ms": 20.607,
+          "p95_ms": 24.512
+        },
+        "reference": {
+          "p50_ms": 20.822,
+          "p95_ms": 25.788
+        }
+      },
+      "wins": 66,
+      "one_minute_load": [
+        5.3369140625,
+        5.4697265625
+      ]
+    },
+    "pause1": {
+      "mode": "pause",
+      "cpu": "Apple M2",
+      "node": "v24.14.0",
+      "threads": 4,
+      "n": 128,
+      "reverse": 1,
+      "hashes": {
+        "reference": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+        "full": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+      },
+      "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+      "results": {
+        "full": {
+          "p50_ms": 20.831,
+          "p95_ms": 25.346
+        },
+        "reference": {
+          "p50_ms": 21.922,
+          "p95_ms": 26.708
+        }
+      },
+      "wins": 63,
+      "one_minute_load": [
+        5.24072265625,
+        5.14111328125
+      ]
+    },
+    "late0": {
+      "mode": "late",
+      "cpu": "Apple M2",
+      "node": "v24.14.0",
+      "threads": 4,
+      "n": 128,
+      "reverse": 0,
+      "hashes": {
+        "reference": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+        "full": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+      },
+      "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+      "results": {
+        "full": {
+          "p50_ms": 25.553,
+          "p95_ms": 28.464
+        },
+        "reference": {
+          "p50_ms": 22.765,
+          "p95_ms": 25.446
+        }
+      },
+      "wins": 50,
+      "one_minute_load": [
+        5.4697265625,
+        5.26220703125
+      ]
+    },
+    "late1": {
+      "mode": "late",
+      "cpu": "Apple M2",
+      "node": "v24.14.0",
+      "threads": 4,
+      "n": 128,
+      "reverse": 1,
+      "hashes": {
+        "reference": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+        "full": "9d638033d47839c51ea318e2ccb97153647579f096af7d4b1746043ed9abd8bb"
+      },
+      "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+      "results": {
+        "full": {
+          "p50_ms": 28.286,
+          "p95_ms": 41.366
+        },
+        "reference": {
+          "p50_ms": 25.318,
+          "p95_ms": 34.419
+        }
+      },
+      "wins": 37,
+      "one_minute_load": [
+        6.09033203125,
+        6.1630859375
+      ]
+    }
+  },
+  "files": {
+    "js/late-pair.mjs": "1c0d402ac36ee21c17ce5470699deb8e12c5358b6c5e68920f479044344ecc70",
+    "js/voice.mjs": "6c912e8d1c87abca550c9d1f58660bd14cb032a034a0a4242e54b7bbc360c194",
+    "js/cuewise.mjs": "d29e9ee048516a074abbb6f4ddf98fbea594773c4da75187bf31aee8e8b3e9f3",
+    "js/late.test.mjs": "a8f9da494d3f9313a0c52bad15dfdcd54d08609735822926725ecc832a5ed2f9",
+    "js/check-overlap.mjs": "e600eb0876fa7fa97011c5b871700f58d62170a4885f43c93465f4408fba5a7f",
+    "NOTICE": "9a74eea4642e3c3386de21ffabadfee12e04b0dea81659e6692579a646e3f73a",
+    "eval/late_report.py": "d9ca90e902f037af230aa5b7ee5602d73753c5091b2de68a9e47d3a0c98ff3ad",
+    "eval/node_windows.py": "b39d2799b8426729bd30d22294bfe4a15eee318a701fb35f0f67e8e018061387",
+    "python/cuewise/worker.py": "cc46873045c836276fba63f4250e65db4c0ae41da93539b6958d4266de2080e3",
+    "training/model/tests/test_late_transfer.py": "77ad28e0f3ee96867a5ad15306d68232f6a27718672d55f70ebfbb2dca9a7e2c"
+  },
+  "plan_text": "{\n  \"date\":\"2026-12-16\",\n  \"source\":\"datahiveai/en-us-conversations-sample\",\n  \"revision\":\"25b2acb386968b67b373c663d537a8fc527a3a52\",\n  \"purpose\":\"New English replay with local timing labels. No human-labeled agent claims. Ignore transcripts. No fitting, steering or configuration selection on these calls.\",\n  \"selection\":\"Take recordings in filename order if neither anonymous ID has been included yet. Keep at most 40 valid interruption and acknowledgment events per call combined, sorted by the hash of the event ID. Require complete audio from 8 s before the 500 ms read to 800 ms after onset.\",\n  \"comparisons\":\"v0.9.4 and first v0.9.5 donor transfer on the same 500 ms reads. Evaluate conversational playback and unrelated scripted playback separately. Measure onset timing using streaming VAD and the effect of the 800 ms follow-up. Log all attempts. Existing v0.9.4 remains the default.\",\n  \"candidate\":\"Program frozen evidence for a second decision at 800 ms. Preserve earlier decisions, use development calls only for selection. Compare both single and cumulative stops with v0.9.4 at the same schedule. No additional false stops or missed interruptions on either playback condition. Report any tradeoffs. Test echo-only controls separately.\",\n  \"primary\":\"Cumulative interruption recall after reads at 500 and 800 ms under unrelated synthetic playback, with no increase in acknowledgment stops compared with v0.9.4 at both reads. Require improvement in recall here, no loss on partner playback and no extra stops on playback-only controls. Log single-read and matched-schedule results. No automatic cancellation or promotion.\"\n}\n",
+  "freeze_text": "{\n  \"files\": {\n    \"runs/full-v094/timed/cuewise-full.onnx\": \"7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b\",\n    \"runs/full-v095/candidate/cuewise-full.onnx\": \"cea8eee8734a57bc178d3eec467e76d82ac0bfa85258261e5a1c2b8a344c155a\",\n    \"runs/full-v096/plan.json\": \"e18aaf2da162dd20a5c4b4fcf2bc3506cfaf5827ad543c94f3cf4f46b3968b20\",\n    \"training/model/intent_copy.py\": \"69be51dedffe167b464679d8fce56bf23aee19f1c8e2cbfbf5a0edd5f6b40f99\",\n    \"training/model/late_transfer.py\": \"e59419330cd3c54033b70387c9cc133bd606c391a541b36a1e1958b860e8822e\",\n    \"training/model/echoed.py\": \"e9b5dd87982eb888f4f273228e92a3be7aef88c9ae2ee63abf8413c30b93e729\",\n    \"training/model/echo_data.py\": \"3cd5f8568cd267cb73b0e1bc0a6726efbe00e1ce2dba871f151310f42a7d61fd\",\n    \"training/model/data.py\": \"26cdc651f9f1355c5c15ced3fe06ce240abfdc29dd4363208ff73921c60d4510\",\n    \"eval/late_cases.py\": \"5739e1827ea13b134e833e3c0e9c80b79e872b87cc1483d38a704f7f048c1652\",\n    \"eval/intent_screen.py\": \"829d71e4ed3717064e1beb81580b70007175c94d0bbfd80bceb0cf65a88d4d99\",\n    \"python/cuewise/_intent.py\": \"9214a953735f03f7ec88e92bec65c768eda76027bd948a5bcbfc7c3527e5c13d\",\n    \"python/cuewise/_whisper_features.py\": \"f82c89535ef9b1ad77b50a91a0467d958da86a9b84b29eb4bd51f6145e6a6b7c\",\n    \"eval/late_dev.py\": \"e0607c8f1ec2eb6b7de9b5829df6ebcef7bfaa1155523dd42c963ae2803f669c\"\n  },\n  \"donor\": \"3e5d47740e5f75211cc78c5df701be9afe7b76c4115144212a18598766909240\",\n  \"protocol\": \"Frozen Full timed 500 ms read, followed by an optional new 800 ms read. Use the maximum or average donor intent over 100, 200, 400 or 800 ms and late donor activity. Search additive log odds, no training. Favor the largest minimum cumulative gain across both playback types under no worse cumulative false stop and recall counts per development group, including forced playback controls. Confirm on DataHive only once.\"\n}"
+}

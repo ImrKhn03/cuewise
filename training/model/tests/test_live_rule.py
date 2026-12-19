@@ -19,14 +19,31 @@ def test_choose_keeps_cut_offs_at_or_below_the_limit_on_every_set():
     assert L.choose(grids, {"a": 0.01, "b": 0.2}, ["a", "b"]) is None
 
 
-def test_fast_grid_matches_rule_replies():
-    from model.replay import outcome, rule_replies
+def test_grid_matches_runtime_at_every_read_and_deadline():
+    from cuewise.cue import decide, reply_after_ms
+    from cuewise.policy import Policy
+    from model.replay import outcome
     rng = np.random.default_rng(0)
-    n = 300
-    pause_s = rng.uniform(0.1, 3.0, n)
-    eot = rng.random(n) < 0.4
-    reads = {d: np.where(pause_s > d, rng.random(n), np.nan) for d in L.ENGINE_READS}
-    g = L.grid(pause_s, eot, reads)
-    for key in [(0.0, 0.0), (1.1, 0.5), (-2.0, 4.0), (5.0, 9.0)]:
-        want = outcome(rule_replies(pause_s, reads, key[0], key[1], L.CEILING_S), eot, L.CEILING_S)
-        assert g[key] == want
+    n = 200
+    pause = rng.uniform(0.1, 3.0, n)
+    ends = rng.random(n) < 0.4
+    reads = {d: np.where(pause > d, rng.random(n), np.nan) for d in L.ENGINE_READS}
+    cont = {d: rng.random(n) for d in reads}
+    temperature = 1.7411
+    g = L.grid(pause, ends, reads, cont, temperature)
+    for level, slope in [(0., 0.), (1.1, .5), (-2., 4.), (5., 9.)]:
+        policy = Policy(end_of_turn_threshold=round(float(1 / (1 + np.exp(-level / temperature))), 4),
+                        silence_slope=round(slope / temperature, 4), reply_timeout_ms=1500)
+        expected = []
+        for i in range(n):
+            at = 1500
+            for d in reads:
+                if at <= d * 1000 or d >= pause[i]:
+                    break
+                p = reads[d][i]
+                scores = {"end_of_turn": 1 / (1 + ((1 - p) / p) ** (1 / temperature)), "will_continue": cont[d][i]}
+                at = d * 1000 if decide(scores, policy, False, d * 1000) == "end_turn" else reply_after_ms(scores, policy)
+            expected.append(at / 1000 if pause[i] > at / 1000 else np.nan)
+        got = L.deadlines(pause, reads, cont, [level], slope, temperature)[:, 0]
+        np.testing.assert_allclose(got, expected, equal_nan=True)
+        assert g[level, slope] == outcome(np.array(expected), ends, 1.5)

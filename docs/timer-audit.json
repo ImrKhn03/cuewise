@@ -1,0 +1,226 @@
+{
+  "shared_between_26_session_passes": {
+    "session": 26,
+    "speaker_global": 42,
+    "id": 0
+  },
+  "earlier_17": {
+    "smart": {
+      "cuts": 286,
+      "mid": 631,
+      "ends": 219,
+      "missed": 6,
+      "mean_ms": 793.607,
+      "p90_ms": 1500.0,
+      "by_500": 119
+    },
+    "full": {
+      "cuts": 240,
+      "mid": 631,
+      "ends": 219,
+      "missed": 4,
+      "mean_ms": 679.694,
+      "p90_ms": 1500.0,
+      "by_500": 109
+    },
+    "fixed_500": {
+      "cuts": 430,
+      "mid": 631,
+      "ends": 219,
+      "missed": 0,
+      "mean_ms": 500.0,
+      "p90_ms": 500.0,
+      "by_500": 219
+    },
+    "fixed_650": {
+      "cuts": 339,
+      "mid": 631,
+      "ends": 219,
+      "missed": 3,
+      "mean_ms": 661.644,
+      "p90_ms": 650.0,
+      "by_500": 0
+    },
+    "fixed_800": {
+      "cuts": 263,
+      "mid": 631,
+      "ends": 219,
+      "missed": 3,
+      "mean_ms": 809.589,
+      "p90_ms": 800.0,
+      "by_500": 0
+    },
+    "matched_full": {
+      "wait_ms": 668,
+      "cuts": 339,
+      "mid": 631,
+      "ends": 219,
+      "missed": 3,
+      "mean_ms": 679.397,
+      "p90_ms": 668.0,
+      "by_500": 0
+    },
+    "matched_smart": {
+      "wait_ms": 784,
+      "cuts": 283,
+      "mid": 631,
+      "ends": 219,
+      "missed": 3,
+      "mean_ms": 793.808,
+      "p90_ms": 784.0,
+      "by_500": 0
+    }
+  },
+  "turns": {
+    "smart": {
+      "cuts": 474,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 14,
+      "mean_ms": 740.141,
+      "p90_ms": 1500.0,
+      "by_500": 166
+    },
+    "full_original_policy": {
+      "cuts": 235,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 27,
+      "mean_ms": 1115.81,
+      "p90_ms": 1500.0,
+      "by_500": 58
+    },
+    "full": {
+      "cuts": 249,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 25,
+      "mean_ms": 1033.655,
+      "p90_ms": 1500.0,
+      "by_500": 81
+    },
+    "fixed_500": {
+      "cuts": 638,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 0,
+      "mean_ms": 500.0,
+      "p90_ms": 500.0,
+      "by_500": 284
+    },
+    "fixed_650": {
+      "cuts": 481,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 6,
+      "mean_ms": 667.958,
+      "p90_ms": 650.0,
+      "by_500": 0
+    },
+    "fixed_800": {
+      "cuts": 386,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 14,
+      "mean_ms": 834.507,
+      "p90_ms": 800.0,
+      "by_500": 0
+    },
+    "matched_full": {
+      "wait_ms": 1000,
+      "cuts": 285,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 19,
+      "mean_ms": 1033.451,
+      "p90_ms": 1000.0,
+      "by_500": 0
+    },
+    "matched_smart": {
+      "wait_ms": 715,
+      "cuts": 436,
+      "mid": 1016,
+      "ends": 284,
+      "missed": 9,
+      "mean_ms": 739.877,
+      "p90_ms": 715.0,
+      "by_500": 0
+    }
+  },
+  "followup": {
+    "smart": {
+      "cuts": 431,
+      "mid": 999,
+      "ends": 301,
+      "missed": 14,
+      "mean_ms": 860.797,
+      "p90_ms": 1500.0,
+      "by_500": 148
+    },
+    "full_original_policy": {
+      "cuts": 201,
+      "mid": 999,
+      "ends": 301,
+      "missed": 18,
+      "mean_ms": 1091.591,
+      "p90_ms": 1500.0,
+      "by_500": 58
+    },
+    "full": {
+      "cuts": 323,
+      "mid": 999,
+      "ends": 301,
+      "missed": 5,
+      "mean_ms": 660.236,
+      "p90_ms": 1500.0,
+      "by_500": 163
+    },
+    "fixed_500": {
+      "cuts": 633,
+      "mid": 999,
+      "ends": 301,
+      "missed": 0,
+      "mean_ms": 500.0,
+      "p90_ms": 500.0,
+      "by_500": 301
+    },
+    "fixed_650": {
+      "cuts": 486,
+      "mid": 999,
+      "ends": 301,
+      "missed": 2,
+      "mean_ms": 655.648,
+      "p90_ms": 650.0,
+      "by_500": 0
+    },
+    "fixed_800": {
+      "cuts": 377,
+      "mid": 999,
+      "ends": 301,
+      "missed": 2,
+      "mean_ms": 804.651,
+      "p90_ms": 800.0,
+      "by_500": 0
+    },
+    "matched_full": {
+      "wait_ms": 655,
+      "cuts": 486,
+      "mid": 999,
+      "ends": 301,
+      "missed": 2,
+      "mean_ms": 660.615,
+      "p90_ms": 655.0,
+      "by_500": 0
+    },
+    "matched_smart": {
+      "wait_ms": 850,
+      "cuts": 355,
+      "mid": 999,
+      "ends": 301,
+      "missed": 5,
+      "mean_ms": 860.797,
+      "p90_ms": 850.0,
+      "by_500": 0
+    }
+  }
+}

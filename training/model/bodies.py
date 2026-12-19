@@ -34,6 +34,7 @@ from cuewise._whisper_features import compute_whisper_log_mel_features
 
 from .data import PauseDataset, left_pad
 from .metrics import auroc
+from .integrity import dataset_key, fingerprint, input_version, sha, SplitGuard
 from .network import POSITIONS, CuewiseNet, config_for, load_checkpoint
 from .network import head as small_head
 
@@ -224,13 +225,21 @@ def main() -> None:
     train = [r for d in args.train.split(",") for r in pick(Path(d) / "train.jsonl", args.per_set)]
     val = {Path(d).name: pick(Path(d) / "val.jsonl", None) for d in args.val.split(",")}
     y = torch.tensor([float(r["end_of_turn"]) for r in train])
+    guard = SplitGuard(r for rows in val.values() for r in rows)
+    guard.check_rows(train)
+    data_key = fingerprint(input_version("bodies"), dataset_key(train, data_dir),
+                           {s: dataset_key(rows, data_dir) for s, rows in val.items()})
     report_path = out / "report.json"
     report = json.loads(report_path.read_text()) if report_path.exists() else {}
+    report = {k: v for k, v in report.items() if v.get("data_key") == data_key}
     standing = _standing()
     for spec in args.body:
         name, _, path = spec.partition("=")
+        if Path(path).suffix == ".pt" and Path(path).name != "start.pt":
+            guard.checkpoint(Path(path))
         body = load_body(name, path)
-        cache = out / f"{name}.pt"
+        digest = sha(Path(path))
+        cache = out / f"{name}-{fingerprint(digest, data_key)}.pt"
         if cache.exists():
             reads = torch.load(cache)
         else:
@@ -238,7 +247,7 @@ def main() -> None:
                      **{s: read(body, rows, data_dir, device, args.workers) for s, rows in val.items()}}
             torch.save(reads, cache)
         answer = fit_head(reads["train"]["x"], y)
-        entry = {"file": str(path), "encoder_parameters": body.parameters, "positions": body.encoder.config.max_source_positions,
+        entry = {"file": str(path), "sha256": digest, "data_key": data_key, "encoder_parameters": body.parameters, "positions": body.encoder.config.max_source_positions,
                  "width": body.encoder.config.d_model, "train_clips": len(train), "fitted": {}, "shipped_head": {}}
         for s, rows in val.items():
             entry["fitted"][s] = measure(answer(reads[s]["x"]), rows, standing)

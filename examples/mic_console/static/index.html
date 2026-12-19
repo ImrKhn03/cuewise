@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Cuewise mic console</title>
+<script>
+  // The theme is set before the first paint, so the page never flashes.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('cuewise-theme'); } catch (error) { /* storage is off */ }
+    document.documentElement.dataset.theme = saved
+      || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  })();
+</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9z"/><path d="M19 15v5M16.5 17.5h5"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 4 14 2.5-7h5"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14l-4-4 4-4"/><path d="M5 10h9a5 5 0 0 1 5 5v3"/></symbol>
+  <symbol id="i-hold" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-halt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+</svg>
+<a class="skip" href="#live">Skip to the live view</a>
+
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M7 16h3l2-6 3.5 12 3-9 1.5 3h5"/></svg>
+    <h1>Cuewise <span>mic console</span></h1>
+  </div>
+  <select id="model" class="pick" aria-label="Model"></select>
+  <div class="mode" role="group" aria-label="Mode">
+    <button type="button" id="mode_observe" aria-pressed="true" data-tip="See when the model would reply. Nothing is spoken.">Observe</button>
+    <button type="button" id="mode_agent" aria-pressed="false" data-tip="Live transcription, a generated answer and a synthesized voice.">Agent</button>
+  </div>
+  <span class="grow"></span>
+  <button type="button" id="health" class="health idle" aria-expanded="false" aria-controls="checks_panel"><i></i><span id="health_text">Ready</span></button>
+  <button type="button" id="open_settings" class="icon-button" aria-label="Settings" aria-expanded="false" aria-controls="drawer"><svg class="icon"><use href="#i-sliders"/></svg></button>
+  <button type="button" id="theme" class="icon-button" aria-label="Switch between dark and light"><svg class="icon"><use id="theme_icon" href="#i-sun"/></svg></button>
+</header>
+<div id="checks_panel" class="popover" hidden>
+  <h2>Is everything working?</h2>
+  <ul id="checks" class="checks"></ul>
+</div>
+<div id="error" class="error" role="alert" hidden></div>
+
+<div class="frame">
+<main id="live" class="app">
+  <section class="now" aria-label="Right now">
+    <div id="stage" class="stage" data-state="idle">
+      <div class="orb-wrap">
+        <span class="orb-glow"></span>
+        <svg class="orb-ring" viewBox="0 0 160 160" aria-hidden="true"><circle class="track" cx="80" cy="80" r="76"/><circle class="progress" cx="80" cy="80" r="76" pathLength="100"/></svg>
+        <button type="button" id="start" class="orb" aria-pressed="false" aria-label="Start listening"><svg class="icon"><use id="start_icon" href="#i-mic"/></svg></button>
+      </div>
+      <h2 id="state_title" class="state-title">Press to start</h2>
+      <p id="state_detail" class="state-detail">Say a sentence, pause mid-thought, then finish it.</p>
+      <div id="stream_box" hidden>
+        <label class="check"><input id="stream_stt" type="checkbox" checked><span>Stream speech to ElevenLabs</span></label>
+        <p class="help" id="stream_hint"></p>
+        <p class="help">Session logs include text. Use test data.</p>
+      </div>
+      <button type="button" id="again" class="ghost small" hidden>Say the test sentence</button>
+    </div>
+    <dl class="stats">
+      <div data-tip="Silence before the model's last reply decision"><dt>Silence</dt><dd id="stat_reply">–</dd></div>
+      <div id="stat_b_box"><dt id="stat_b_label">Model read</dt><dd id="stat_b">–</dd></div>
+      <div id="stat_c_box" data-tip="Pauses where the model held its reply and you went on speaking"><dt id="stat_c_label">Good waits</dt><dd id="stat_held">0</dd></div>
+      <div id="stat_d_box"><dt id="stat_d_label">Cut-ins</dt><dd id="stat_d">0</dd></div>
+    </dl>
+    <section class="panel signals">
+      <header><h3>Model signals</h3><span id="loaded_model" class="loaded-model" aria-live="polite"></span><span id="cue_title" class="hint"></span></header>
+      <div id="cue" class="cue"><p class="empty">The model's scores show here each time it is read: at a pause, or when you talk over the agent.</p></div>
+    </section>
+  </section>
+
+  <section class="then" aria-label="What happened">
+    <section class="panel">
+      <header><h3>Last 15 seconds</h3>
+        <span class="legend"><span><i class="k speech"></i>You</span><span><i class="k agent"></i>Agent</span><span><i class="k voice"></i>Voice</span><span><i class="k read"></i>Model read</span><span><i class="k reply"></i>Reply</span><span><i class="k stop"></i>Interruption</span></span>
+      </header>
+      <canvas id="timeline" height="120" role="img" aria-label="The last 15 seconds: your voice, the agent, model reads, replies and interruptions"></canvas>
+    </section>
+    <section class="panel feed">
+      <header><h3>What happened</h3>
+        <div class="segmented" role="group" aria-label="How much to show">
+          <button type="button" id="show_key" aria-pressed="true">Key moments</button>
+          <button type="button" id="show_all" aria-pressed="false">Everything</button>
+        </div>
+        <span class="grow"></span>
+        <button type="button" id="copy" class="ghost small">Copy</button>
+        <button type="button" id="clear" class="ghost small">Clear</button>
+      </header>
+      <ol id="log" class="log key"></ol>
+      <p id="log_empty" class="empty">Nothing yet. Press the microphone and speak: replies, holds and interruptions are listed here as they happen.</p>
+    </section>
+  </section>
+</main>
+
+<aside id="drawer" class="drawer" aria-label="Settings" hidden>
+  <header class="drawer-head">
+    <h2>Settings</h2><span id="settings_state" class="hint">model defaults</span><span class="grow"></span>
+    <button type="button" id="defaults" class="ghost small">Reset to model defaults</button>
+    <button type="button" id="close_settings" class="icon-button" aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button>
+  </header>
+  <div class="drawer-body">
+    <details class="group" id="group_agent" open>
+      <summary>Agent</summary>
+      <p class="note">A real voice agent: ElevenLabs hears and speaks, Gemini (with an API key or through Vertex AI) or OpenAI writes the reply, and Cuewise decides when to answer and when you interrupted. Turn it on with the Agent switch at the top. Saved keys stay through page reloads but not a restart of the console, and the page never shows them again.</p>
+      <label class="field"><span class="field-name">ElevenLabs API key <em id="has_elevenlabs" class="tag">not set</em></span>
+        <input id="key_elevenlabs" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Paste to set or replace"></label>
+      <label class="field"><span class="field-name">Gemini API key <em id="has_gemini" class="tag">not set</em></span>
+        <input id="key_gemini" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Paste to set or replace"></label>
+      <label class="field"><span class="field-name">OpenAI API key <em id="has_openai" class="tag">not set</em></span>
+        <input id="key_openai" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" placeholder="Paste to set or replace"></label>
+      <div class="field"><span class="field-name">Vertex AI key file <em id="has_vertex" class="tag">not set</em></span>
+        <span class="file"><button type="button" id="pick_vertex" class="ghost small">Choose JSON file</button><span id="vertex_name" class="hint">Your Google Cloud service-account key (.json)</span></span>
+        <input id="vertex_file" type="file" accept=".json,application/json" hidden></div>
+      <div class="actions">
+        <button type="button" id="load_options" class="ghost small">Refresh voices and models</button>
+        <button type="button" id="save_keys" class="primary small">Save keys</button>
+        <button type="button" id="forget_keys" class="ghost small">Remove all keys</button>
+      </div>
+      <p id="keys_error" class="field-error" role="alert" hidden></p>
+      <p class="help">ElevenLabs plus one reply model is enough: a Gemini key, an OpenAI key or a Vertex AI key file. Keys stay in this console's memory on your computer until it stops: they are never written to disk and never shown again. Of a key file only what signing in needs is kept. With agent mode on, what you say goes to ElevenLabs and its text to the model you pick.</p>
+      <div class="row">
+        <label class="field"><span class="field-name">Replies written by</span>
+          <select id="llm_provider"><option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="vertex">Gemini on Vertex AI</option></select></label>
+        <label class="field"><span class="field-name">Model name</span>
+          <input id="llm_model" data-suggest="llm_models" spellcheck="false" autocomplete="off"><datalist id="llm_models"></datalist></label>
+      </div>
+      <label class="field" id="vertex_location_box" hidden><span class="field-name">Vertex AI location</span>
+        <input id="vertex_location" spellcheck="false" autocomplete="off" placeholder="global">
+        <span class="help">Leave it at global unless your project runs Gemini in a region such as us-central1.</span></label>
+      <label class="field"><span class="field-name">Voice</span><select id="voice"></select>
+        <span class="help" id="voice_hint">Save an ElevenLabs key to list the voices of your account.</span></label>
+      <label class="field"><span class="field-name">How the agent should behave</span><textarea id="agent_prompt" rows="5" spellcheck="false"></textarea></label>
+      <details class="more">
+        <summary>More</summary>
+        <label class="check"><input id="greet" type="checkbox"><span>Greet first<span class="help">The agent opens the call, so there is something to interrupt straight away.</span></span></label>
+        <label class="field"><span class="field-name">Greeting</span><input id="greeting" autocomplete="off"></label>
+        <label class="check"><input id="pace" type="checkbox"><span>Match my speaking pace<span class="help">The runtime's rule-based hint: the agent's voice speeds up or slows down a little (0.85 to 1.15 of its usual pace) with yours.</span></span></label>
+        <div class="row">
+          <label class="field"><span class="field-name">Voice model</span><input id="tts_model" data-suggest="tts_models" spellcheck="false" autocomplete="off" data-tip="eleven_flash_v2_5 starts speaking fastest. eleven_v3 and eleven_v4 cannot stream live, so every reply waits for a full request."><datalist id="tts_models"></datalist></label>
+          <label class="field"><span class="field-name">Batch speech-to-text model</span><input id="stt_model" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <div class="row">
+          <label class="field"><span class="field-name">Your language</span><input id="stt_language" placeholder="detected" spellcheck="false" autocomplete="off"><span class="help">A code such as en or hi.</span></label>
+          <label class="field"><span class="field-name">Agent volume</span><input id="volume" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+        </div>
+      </details>
+    </details>
+
+    <details class="group" id="group_privacy">
+      <summary>Privacy</summary>
+      <p class="note">Works in Agent mode. The turn model has no output for personal data: this is the runtime's recording helper, and it needs the words and their timings from speech-to-text.</p>
+      <label class="check"><input id="mask" type="checkbox"><span>Mask personal data in each turn's recording<span class="help">Digits and e-mail addresses are muted by a built-in rule. The masked text, and a recording you can play, show under each of your turns.</span></span></label>
+      <div id="mask_options" hidden>
+        <label class="field"><span class="field-name">Also find</span>
+          <select id="mask_detect"><option value="">Nothing more: the built-in rule only</option><option value="pii">Names, addresses and other personal data</option><option value="pci">Payment card data</option><option value="phi">Health data</option><option value="all">Everything ElevenLabs can detect</option></select>
+          <span class="help">Found by ElevenLabs speech-to-text in the same request. Names and numbers spoken as words are only caught this way.</span></label>
+        <div class="row">
+          <label class="field"><span class="field-name">Bleep these words</span><input id="mask_bleep" spellcheck="false" autocomplete="off" placeholder="none"><span class="help">Separated by commas.</span></label>
+          <label class="field"><span class="field-name">Padding</span><span class="with-unit"><input id="mask_padding" type="text" inputmode="numeric" autocomplete="off" data-min="0" data-max="500" data-step="10" value="50"><span>ms</span></span><span class="help">Masked around each word.</span></label>
+        </div>
+        <label class="check"><input id="mask_model" type="checkbox"><span>Hide masked words from the reply model too<span class="help">The agent then answers without knowing them.</span></span></label>
+      </div>
+    </details>
+
+    <details class="group" id="group_reply" open>
+      <summary>When to reply</summary>
+      <div class="presets" role="group" aria-label="Presets">
+        <button type="button" data-preset="default" aria-pressed="true">Model default</button>
+        <button type="button" data-preset="fast" aria-pressed="false">Faster</button>
+        <button type="button" data-preset="patient" aria-pressed="false">More patient</button>
+      </div>
+      <p class="help">Model default is what the model file ships with. The other two are starting points to experiment with, not measured settings.</p>
+      <div id="reply_fields"></div>
+      <label class="field" data-field="pause_reads"><span class="field-name">Ask the model at these silences</span>
+        <span class="with-unit"><input id="pause_reads" inputmode="numeric" autocomplete="off"><span>ms</span></span>
+        <span class="help">How long you have been silent each time the model is read during a pause.</span>
+        <span class="field-error" hidden></span></label>
+    </details>
+
+    <details class="group" id="group_overlap">
+      <summary>Interruptions</summary>
+      <p class="note">Tested in Agent mode: talk over the agent while it speaks.</p>
+      <div id="overlap_fields"></div>
+      <label class="check"><input id="auto_stop" type="checkbox" checked><span>Stop the agent when the model says you interrupted<span class="help">On here so you can see it work. The project's guidance for real calls is to keep it off until measured on your own calls.</span></span></label>
+      <label class="check"><input id="word_stop" type="checkbox" checked><span>Also stop when it hears two of your words over it<span class="help">Pipecat's words rule. The live transcript hears you while the agent talks; its own words and acknowledgements such as "okay" do not count. Needs streaming on in Agent settings.</span></span></label>
+      <div class="row">
+        <label class="field"><span class="field-name">Speech detector</span>
+          <select id="detector"><option value="adaptive">Adaptive (recommended)</option><option value="legacy">Legacy</option><option value="room">Room</option><option value="basic">Basic</option></select></label>
+        <label class="field"><span class="field-name">Check after you start</span>
+          <select id="overlap_reads"><option value="500,800">500 and 800 ms</option><option value="500">500 ms</option><option value="800">800 ms</option></select></label>
+      </div>
+      <label class="check"><input id="raw_echo" type="checkbox"><span>Report the echo score during pauses too<span class="help">A diagnostic. It does not change any decision.</span></span></label>
+    </details>
+
+    <details class="group" id="group_input">
+      <summary>Microphone</summary>
+      <label class="field"><span class="field-name">Input</span>
+        <select id="source"><option value="mic">Microphone</option><option value="sample">Test voice (no microphone needed)</option></select></label>
+      <div id="mic_options">
+        <label class="field"><span class="field-name">Device</span><select id="device"><option value="">System default</option></select></label>
+        <label class="check"><input id="aec" type="checkbox" checked><span>Browser echo cancellation<span class="help">Keep on with speakers. Turn off with headphones, or to test the model's own echo check.</span></span></label>
+        <label class="check"><input id="room_guard" type="checkbox" checked><span>Filter faint room sounds in Agent mode<span class="help">Reduces background triggers before transcription and checks for sustained speech before stopping a reply. Turn off if your voice is very quiet.</span></span></label>
+        <label class="check"><input id="ns" type="checkbox" checked><span>Browser noise suppression</span></label>
+        <label class="check"><input id="agc" type="checkbox"><span>Browser automatic gain</span></label>
+      </div>
+      <div id="sample_options" hidden>
+        <label class="field"><span class="field-name">Sentence the test voice says</span><textarea id="sample_text" rows="3">Hi, I would like to check on my order. It should have arrived last week.</textarea>
+          <span class="help">Spoken by this computer's built-in voice in place of a microphone.</span></label>
+      </div>
+    </details>
+
+    <details class="group" id="group_model">
+      <summary>Model details</summary>
+      <div id="model_info" class="model-info"></div>
+      <div class="row">
+        <label class="field"><span class="field-name">CPU threads</span><input id="threads" type="text" inputmode="numeric" autocomplete="off" data-min="1" data-max="8" data-step="1" value="4"><span class="help">4 is the recommended setting.</span></label>
+        <label class="field"><span class="field-name">Turn profile</span><select id="turn_profile"><option>general</option></select><span class="help">Use indic only where you have tested it.</span></label>
+      </div>
+      <label class="field"><span class="field-name">Limit languages to</span><input id="languages" spellcheck="false" autocomplete="off" placeholder="all"><span class="help" id="language_hint"></span></label>
+      <label class="check"><input id="one_read" type="checkbox"><span>Settings for a host that asks once per pause<span class="help">Loads the model file's reply settings for single-read hosts such as Pipecat.</span></span></label>
+    </details>
+  </div>
+</aside>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js" type="module" onerror="document.getElementById('error').hidden=false;document.getElementById('error').textContent='The console server and page versions differ. Open the updated console or restart the Python server.'"></script>
+</body>
+</html>

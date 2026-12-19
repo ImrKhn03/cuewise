@@ -26,6 +26,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 
 from .augment import AUGMENTS
+from .integrity import dataset_key, fingerprint, input_version, sha, SplitGuard, train_files
 from .data import PauseDataset
 from .echoed import EchoedPauses
 from .losses import cuewise_loss
@@ -118,6 +119,9 @@ def fit(model: CuewiseNet, train: Arrays, vals: dict[str, Arrays], fitted: tuple
 
 
 def cached(model: CuewiseNet, dataset: PauseDataset, path: Path, device: torch.device, workers: int) -> Arrays:
+    key = fingerprint(input_version("headfit", "echo_data", "echoed"), body_id(model), dataset.seed,
+                      dataset_key(dataset.records, dataset.data_dir, paired=isinstance(dataset, EchoedPauses)))
+    path = path.with_stem(f"{path.stem}-{key}")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         torch.save(summarize(model, dataset, device, workers=workers), path)
@@ -148,6 +152,13 @@ def main() -> None:
     start = {k: v.clone() for k, v in model.state_dict().items()}
     body, manifests = body_id(model), parse_manifests(args.manifests)
     store = lambda path, split, tag="": args.out / "summaries" / f"{path.name}-{split}{tag}-{args.limit or 'all'}-{body}.pt"
+    validation = [p for p, _ in manifests]
+    if args.val_extra:
+        validation.extend(p for p, _ in parse_manifests(args.val_extra))
+    guard = SplitGuard(r for path in validation if (path / "val.jsonl").exists()
+                       for r in PauseDataset(path / "val.jsonl", args.data_dir, limit=args.limit).records)
+    guard.check(train_files(args.manifests))
+    guard.checkpoint(args.checkpoint)
     parts, vals = [], {}
     for path, repeat in manifests:
         clips = lambda augment=None, seed=0: PauseDataset(path / "train.jsonl", args.data_dir, augment=augment, limit=args.limit, seed=seed)
@@ -157,7 +168,7 @@ def main() -> None:
         passes += [cached(model, EchoedPauses(path / "train.jsonl", args.data_dir, limit=args.limit, seed=n), store(path, "train", f"-echo{n}"),
                           device, args.workers) for n in range(1, args.echo_passes + 1)]
         parts += passes * repeat
-    for path in [p for p, _ in manifests] + [p for p, _ in parse_manifests(args.val_extra)] if args.val_extra else [p for p, _ in manifests]:
+    for path in validation:
         if (path / "val.jsonl").exists():
             vals[path.name] = cached(model, PauseDataset(path / "val.jsonl", args.data_dir, limit=args.limit), store(path, "val"), device, args.workers)
             if args.echo_passes:
@@ -169,7 +180,7 @@ def main() -> None:
     state = model.state_dict()
     assert all(torch.equal(state[k], start[k]) for k in state if not k.startswith(fitted)), "only the fitted heads may change"
     torch.save(state, args.out / "best.pt")
-    result.update(checkpoint=str(args.checkpoint), body=body, fitted=list(fitted), train_examples=len(train["pooled"]))
+    result.update(checkpoint=str(args.checkpoint), checkpoint_sha256=sha(args.checkpoint), manifests=args.manifests, body=body, fitted=list(fitted), train_examples=len(train["pooled"]))
     (args.out / "report.json").write_text(json.dumps(result, indent=2))
     print(json.dumps({"best_epoch": result["best_epoch"], "scores": result["scores"]}))
     for name in vals:

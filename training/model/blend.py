@@ -19,7 +19,9 @@ import torch
 from torch.utils.data import DataLoader
 
 from .compare import run_comparison
-from .network import CuewiseNet
+from .network import CuewiseNet, net_for
+from .integrity import SplitGuard
+from .weightspace import require_compatible
 from .train import NEW_HEADS, collate, parse_manifests, pick_device, val_sets, validate
 from .warm_start import load_smart_turn
 
@@ -45,14 +47,20 @@ def main() -> None:
     device = pick_device(args.device)
     trained = torch.load(run / args.checkpoint, map_location="cpu")
     with_complete = any(k.startswith("complete_head.") for k in trained)
-    start_model = CuewiseNet(complete_head=with_complete); load_smart_turn(start_model, Path(config["warm_start"]).expanduser())
-    start = start_model.state_dict()
+    if (run / "start.pt").is_file():
+        start = torch.load(run / "start.pt", map_location="cpu")
+    else:
+        start_model = CuewiseNet(complete_head=with_complete)
+        load_smart_turn(start_model, Path(config["warm_start"]).expanduser())
+        start = start_model.state_dict()
+    require_compatible(start, trained)
     complete_from = tuple(c for c in config.get("complete_from", "").split(",") if c)
     sets = val_sets(parse_manifests(config["manifests"]), Path(config["data_dir"]), config.get("limit"), complete_from)
+    SplitGuard(r for ds in sets.values() for r in ds.records).checkpoint(run / args.checkpoint)
     loaders = {n: DataLoader(ds, batch_size=config.get("batch", 32), num_workers=args.workers, collate_fn=collate) for n, ds in sets.items()}
     results = {}
     for alpha in (float(a) for a in args.alphas.split(",")):
-        model = CuewiseNet(complete_head=with_complete); model.load_state_dict(blend(start, trained, alpha)); model.to(device)
+        model = net_for(start); model.load_state_dict(blend(start, trained, alpha)); model.to(device)
         results[alpha] = validate(model, loaders, device)
         print(json.dumps({"alpha": alpha, "score": round(results[alpha]["score"], 4)}), flush=True)
     best = max(results, key=lambda a: results[a]["score"])
@@ -60,7 +68,7 @@ def main() -> None:
     (run / "blend.json").write_text(json.dumps({"checkpoint": args.checkpoint, "best_alpha": best,
                                                 "validation": {str(a): r for a, r in results.items()}}, indent=2))
     print(json.dumps({"best_alpha": best}), flush=True)
-    if args.test_sets:
+    if args.test_sets and config.get("warm_start"):
         run_comparison(run, "blend-best.pt", args.test_sets, "test", args.manifest_root, device, args.workers, tag="-blend")
 
 

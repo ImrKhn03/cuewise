@@ -1,0 +1,826 @@
+{
+  "plan": {
+    "source": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "selection": "No training. Use existing dev activations to blend earlier interruption/echo weights, requiring no net deterioration in catches, false stops, echo detections or false vetoes on each development set. Retain all 11 outputs including VAD.",
+    "confirmation": "Use 43 v0.9.3 replay conversations for paired regression, never select weights using those rows. Verify both 300 and 500ms mixed interruption and false stops. New simulated room echo from these 43 calls using deterministic ID sampling up to 20 agent and 20 overlap and 5 caller cases per call. No lower recall, no higher double-talk vetoes, overall false flags or playback stops. Preserve earlier turn, language, sentence, VAD, phone, noise and rate scores exactly. Reject an edit on any hard regression. No independent real-speaker claims.",
+    "speed": "Head to head on CPU, same four threads, warm one worker per model, 128 mixed validation windows per run, rotating order. Report Node round trips and inference separately. Full must use all outputs. Report medians and p95. Test twice and compare against Smart Turn and v0.9.3."
+  },
+  "screen": {
+    "sha256": "1c5f565d21d92709e967d88bdd2f8deb4294580f3d406a4180dc7bab09bd19ec",
+    "code": "9068fd0f092638c55dd435ba2286f56d7cb333e4ce2bf4666a8aef487eb5443e",
+    "model": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "inputs": {
+      "echo": "8593d1a6254b33cce12174bc3aeb94c074f110cb19e2a69274164ba424798997",
+      "historical": "527055456e07d64ebb2a7c88a84210235701d43459d26305b4d615b49d125b47",
+      "extra": "9b170d5ad154edd9121c416c9093cae799f4b3579d2b84628c750f4c197f2f90",
+      "floor_dense": "f32729a1c072d20d5b7e739127829a95e123b7bbe5ddb955e43a33a5835c1125",
+      "open_yap_floor": "77f2dc7bb6024f5d2bf1dec709fe7c4ec300c01435ffcab3235143fa4c5bbf04"
+    }
+  },
+  "edits": {
+    "code": "33deab5aa1d74aac3463a97fb0d21f36e0370b705d321e1412c7552a1ff2e29f",
+    "source": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "previous": "593c933a2404fbc9c66ebb67fcb504620b2e3d154b0abfcc507d0b49308d9358",
+    "edit": "fe36d1b4977a573ce72064041cec180b4e7a8c5bb8cbfecbfc76d227db4b4a86",
+    "plan": "0444a1dabfb0ded78ade1d5db7807886f21d9af29788484c754f0af8bb1c59e8",
+    "screen": "1c5f565d21d92709e967d88bdd2f8deb4294580f3d406a4180dc7bab09bd19ec",
+    "before": {
+      "echo": {
+        "echo_detected": 193,
+        "false_echo": 6,
+        "veto": 2,
+        "playback_stops": 0
+      },
+      "historical": {
+        "echo_detected": 187,
+        "false_echo": 7,
+        "veto": 0,
+        "playback_stops": 1
+      },
+      "extra": {
+        "interruptions": 6,
+        "false_stops": 12
+      },
+      "floor_dense": {
+        "interruptions": 28,
+        "false_stops": 18
+      },
+      "open_yap_floor": {
+        "interruptions": 50,
+        "false_stops": 6
+      },
+      "floor_dense_500": {
+        "interruptions": 42,
+        "false_stops": 11
+      },
+      "open_yap_floor_500": {
+        "interruptions": 66,
+        "false_stops": 4
+      },
+      "extra_500": {
+        "interruptions": 11,
+        "false_stops": 16
+      },
+      "play_val_500": {
+        "interruptions": 0,
+        "false_stops": 1
+      }
+    },
+    "after": {
+      "echo": {
+        "echo_detected": 197,
+        "false_echo": 6,
+        "veto": 2,
+        "playback_stops": 0
+      },
+      "historical": {
+        "echo_detected": 190,
+        "false_echo": 4,
+        "veto": 0,
+        "playback_stops": 1
+      },
+      "extra": {
+        "interruptions": 6,
+        "false_stops": 12
+      },
+      "floor_dense": {
+        "interruptions": 28,
+        "false_stops": 18
+      },
+      "open_yap_floor": {
+        "interruptions": 50,
+        "false_stops": 6
+      },
+      "floor_dense_500": {
+        "interruptions": 43,
+        "false_stops": 11
+      },
+      "open_yap_floor_500": {
+        "interruptions": 66,
+        "false_stops": 4
+      },
+      "extra_500": {
+        "interruptions": 11,
+        "false_stops": 16
+      },
+      "play_val_500": {
+        "interruptions": 0,
+        "false_stops": 1
+      }
+    },
+    "echo_utility": 19,
+    "floor_utility": 1,
+    "changed": [
+      2,
+      0
+    ],
+    "delta_last": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        2.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ],
+      [
+        -1.5,
+        0.0
+      ]
+    ]
+  },
+  "selection": {
+    "code": "136a6db1db3c1af7f4d0ccd9c50ea4c00bb1d8f978e383726204c70ef11b0047",
+    "parent": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "initial": "fe36d1b4977a573ce72064041cec180b4e7a8c5bb8cbfecbfc76d227db4b4a86",
+    "choice": [
+      -0.75,
+      0.0,
+      0.1,
+      0.0,
+      0.4
+    ],
+    "rank": 13.0,
+    "checks": {
+      "echo": {
+        "echo_detected": 197,
+        "false_echo": 6,
+        "veto": 2,
+        "playback_stops": 0
+      },
+      "historical": {
+        "echo_detected": 190,
+        "false_echo": 4,
+        "veto": 0,
+        "playback_stops": 1
+      },
+      "extra": {
+        "interruptions": 7,
+        "false_stops": 11
+      },
+      "floor_dense": {
+        "interruptions": 30,
+        "false_stops": 16
+      },
+      "open_yap_floor": {
+        "interruptions": 51,
+        "false_stops": 6
+      },
+      "floor_dense_500": {
+        "interruptions": 43,
+        "false_stops": 11
+      },
+      "open_yap_floor_500": {
+        "interruptions": 66,
+        "false_stops": 4
+      },
+      "extra_500": {
+        "interruptions": 11,
+        "false_stops": 16
+      },
+      "play_val_500": {
+        "interruptions": 0,
+        "false_stops": 0
+      }
+    },
+    "weights": "eed3812d68ae41a4f3220f1a962c352417d5b405586f7eefae50cbbff2a1ce2d",
+    "rooms": "945fc921e3dba61e23f8089cf58c12d2c5ac4542bbabd497f4d8f4e8188e10bd"
+  },
+  "confirm": {
+    "code": "86851e7abfcfca5ee699fb1c5bf0b8b453d46b1c2197233f21a2b9f67ee29031",
+    "selection": "8ae9616006d3744019c395d5904ee033c4f51f8a858b0e269fa990e47c6abf72",
+    "data": {
+      "parent": {
+        "room": {
+          "positive": 656,
+          "caught": 538,
+          "negative": 1130,
+          "false": 24,
+          "talk": 711,
+          "veto": 12,
+          "stops": 1
+        },
+        "500": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 74,
+          "stops": 30
+        },
+        "300": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 58,
+          "stops": 60
+        }
+      },
+      "both": {
+        "room": {
+          "positive": 656,
+          "caught": 543,
+          "negative": 1130,
+          "false": 23,
+          "talk": 711,
+          "veto": 12,
+          "stops": 1
+        },
+        "500": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 78,
+          "stops": 28
+        },
+        "300": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 59,
+          "stops": 63
+        }
+      },
+      "echo": {
+        "room": {
+          "positive": 656,
+          "caught": 543,
+          "negative": 1130,
+          "false": 23,
+          "talk": 711,
+          "veto": 12,
+          "stops": 1
+        },
+        "500": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 74,
+          "stops": 30
+        },
+        "300": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 58,
+          "stops": 60
+        }
+      },
+      "floor": {
+        "room": {
+          "positive": 656,
+          "caught": 538,
+          "negative": 1130,
+          "false": 24,
+          "talk": 711,
+          "veto": 12,
+          "stops": 1
+        },
+        "500": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 78,
+          "stops": 28
+        },
+        "300": {
+          "positive": 299,
+          "negative": 1206,
+          "caught": 59,
+          "stops": 63
+        }
+      }
+    },
+    "qualified": [
+      "echo"
+    ]
+  },
+  "late-plan": {
+    "status": "Secondary experiment after seeing general regression at 300 ms. Keep ordinary policy unchanged. Do not promote at 500 ms if losses occur on the additional stress check.",
+    "condition": "Reuse 1505 validation onsets at 500ms. Replace the conversational partner by a different unrelated scripted TTS playback with simulated room echo. Cycle the two voices and eight English/Hindi phrases, ending inside the phrase. Evaluate fixed edits only. Require more interruptions, no additional false stops, and no additional false echo flags compared with v0.9.3. Reused calls cannot confirm new speakers."
+  },
+  "late": {
+    "code": "bff30c6ff29864f52aeb333c7067bbd39926d1802908223deb436e827bda700c",
+    "plan": "1a36f2a4d2a957f81b6e5711008af41c9764fbe4b47bf5451829e2fb64a2a184",
+    "n": 1505,
+    "stats": {
+      "parent": {
+        "caught": 65,
+        "stops": 127,
+        "false_echo": 255
+      },
+      "echo": {
+        "caught": 66,
+        "stops": 127,
+        "false_echo": 254
+      },
+      "both": {
+        "caught": 66,
+        "stops": 126,
+        "false_echo": 254
+      }
+    },
+    "weights": "eed3812d68ae41a4f3220f1a962c352417d5b405586f7eefae50cbbff2a1ce2d"
+  },
+  "speed1": {
+    "cpu": "Apple M2",
+    "threads": 4,
+    "n": 128,
+    "node": "v24.14.0",
+    "hashes": {
+      "smart": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+      "full": "be9dd80dc7eee3051af5eb3ac8777f9ba3bfff2fe7e6acbc281a6ab9c463670a",
+      "prior": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e"
+    },
+    "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+    "results": {
+      "smart": {
+        "p50_ms": 30.678,
+        "p95_ms": 32.624,
+        "worker_p50_ms": 28.45
+      },
+      "full": {
+        "p50_ms": 29.705,
+        "p95_ms": 32.195,
+        "worker_p50_ms": 27.43
+      },
+      "full_playback": {
+        "p50_ms": 32.341,
+        "p95_ms": 37.052,
+        "worker_p50_ms": 27.9
+      },
+      "raw": {
+        "p50_ms": 32.048,
+        "p95_ms": 35.725,
+        "worker_p50_ms": 29.82
+      },
+      "prior": {
+        "p50_ms": 33.287,
+        "p95_ms": 37.068,
+        "worker_p50_ms": 30.49
+      }
+    }
+  },
+  "speed2": {
+    "cpu": "Apple M2",
+    "threads": 4,
+    "n": 128,
+    "node": "v24.14.0",
+    "hashes": {
+      "smart": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+      "full": "be9dd80dc7eee3051af5eb3ac8777f9ba3bfff2fe7e6acbc281a6ab9c463670a",
+      "prior": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e"
+    },
+    "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+    "results": {
+      "smart": {
+        "p50_ms": 31.371,
+        "p95_ms": 32.741,
+        "worker_p50_ms": 28.95
+      },
+      "full": {
+        "p50_ms": 30.749,
+        "p95_ms": 32.295,
+        "worker_p50_ms": 28.5
+      },
+      "full_playback": {
+        "p50_ms": 32.297,
+        "p95_ms": 36.099,
+        "worker_p50_ms": 27.93
+      },
+      "raw": {
+        "p50_ms": 32.692,
+        "p95_ms": 34.357,
+        "worker_p50_ms": 30.42
+      },
+      "prior": {
+        "p50_ms": 34.087,
+        "p95_ms": 36.011,
+        "worker_p50_ms": 31.71
+      }
+    }
+  },
+  "playback": {
+    "model": "be9dd80dc7eee3051af5eb3ac8777f9ba3bfff2fe7e6acbc281a6ab9c463670a",
+    "code": "f87177b8fa58ffccab8e8df6ae979a0737ee8853de39d1d55f3ce7feb1f6e92d",
+    "duplex": {
+      "playback_only": {
+        "n": 24,
+        "echo_flags": 24,
+        "interrupts": 0
+      },
+      "barge": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 24
+      },
+      "ack": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 2
+      }
+    },
+    "direct": {
+      "n": 24,
+      "starts": [
+        0,
+        0
+      ],
+      "echoes": [
+        24,
+        24
+      ],
+      "stops": [
+        0,
+        0
+      ]
+    },
+    "room": {
+      "n": 24,
+      "starts": [
+        24,
+        24
+      ],
+      "echoes": [
+        22,
+        22
+      ],
+      "stops": [
+        0,
+        0
+      ]
+    }
+  },
+  "timed-check": {
+    "code": "07759bf3ee7f36faeb417a9215e809615ceba8aafcce49cb950495f85934c47b",
+    "source": "be9dd80dc7eee3051af5eb3ac8777f9ba3bfff2fe7e6acbc281a6ab9c463670a",
+    "final": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+    "paired": 192,
+    "modified_barge_scores": 72,
+    "scripted": {
+      "playback_only": {
+        "n": 24,
+        "echo_flags": 24,
+        "interrupts": 0
+      },
+      "barge": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 24
+      },
+      "ack": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 2
+      }
+    }
+  },
+  "timing1": {
+    "cpu": "Apple M2",
+    "threads": 4,
+    "n": 128,
+    "node": "v24.14.0",
+    "hashes": {
+      "smart": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+      "full": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+      "prior": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e"
+    },
+    "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+    "results": {
+      "smart": {
+        "p50_ms": 78.29,
+        "p95_ms": 106.601,
+        "worker_p50_ms": 76.77
+      },
+      "full": {
+        "p50_ms": 69.377,
+        "p95_ms": 99.212,
+        "worker_p50_ms": 67.44
+      },
+      "full_playback": {
+        "p50_ms": 80.21,
+        "p95_ms": 116.316,
+        "worker_p50_ms": 78.48
+      },
+      "raw": {
+        "p50_ms": 81.702,
+        "p95_ms": 133.023,
+        "worker_p50_ms": 80.42
+      },
+      "prior": {
+        "p50_ms": 84.662,
+        "p95_ms": 120.948,
+        "worker_p50_ms": 82.8
+      }
+    },
+    "paired": {
+      "full": {
+        "faster_than_smart": 100,
+        "median_delta_ms": -9.653
+      },
+      "full_playback": {
+        "faster_than_smart": 51,
+        "median_delta_ms": 3.448
+      },
+      "raw": {
+        "faster_than_smart": 53,
+        "median_delta_ms": 2.947
+      },
+      "prior": {
+        "faster_than_smart": 42,
+        "median_delta_ms": 6.209
+      }
+    },
+    "one_minute_load": [
+      11.00146484375,
+      11.90869140625
+    ]
+  },
+  "timing2": {
+    "cpu": "Apple M2",
+    "threads": 4,
+    "n": 128,
+    "node": "v24.14.0",
+    "hashes": {
+      "smart": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+      "full": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+      "prior": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e"
+    },
+    "inputs": "6ed02b343bf05a79f53239f2e54fd3e0de58e8f9d62813b1ba0970bc7fd782f1",
+    "results": {
+      "smart": {
+        "p50_ms": 87.309,
+        "p95_ms": 184.004,
+        "worker_p50_ms": 85.77
+      },
+      "full": {
+        "p50_ms": 78.932,
+        "p95_ms": 154.979,
+        "worker_p50_ms": 77.93
+      },
+      "full_playback": {
+        "p50_ms": 89.268,
+        "p95_ms": 172.09,
+        "worker_p50_ms": 87.43
+      },
+      "raw": {
+        "p50_ms": 91.485,
+        "p95_ms": 178.961,
+        "worker_p50_ms": 88.96
+      },
+      "prior": {
+        "p50_ms": 94.355,
+        "p95_ms": 196.146,
+        "worker_p50_ms": 91.91
+      }
+    },
+    "paired": {
+      "full": {
+        "faster_than_smart": 89,
+        "median_delta_ms": -12.524
+      },
+      "full_playback": {
+        "faster_than_smart": 56,
+        "median_delta_ms": 3.773
+      },
+      "raw": {
+        "faster_than_smart": 55,
+        "median_delta_ms": 1.755
+      },
+      "prior": {
+        "faster_than_smart": 44,
+        "median_delta_ms": 6.885
+      }
+    },
+    "one_minute_load": [
+      11.90869140625,
+      12.78271484375
+    ]
+  },
+  "first_export": {
+    "pairs": 192,
+    "inputs": "6f9f8c19acf267320e6d4def11fcdf8edceb607acf8fb2fc2ced162ff32f4888",
+    "exact_outputs": [
+      "end_of_turn",
+      "will_continue",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "voice_activity"
+    ],
+    "defaults": {
+      "end_of_turn_threshold": 0.81,
+      "silence_slope": 3.0,
+      "hold_threshold": 0.5,
+      "max_hold_ms": 1500,
+      "barge_in_threshold": 0.5,
+      "echo_threshold": 0.5,
+      "reply_timeout_ms": 1500
+    },
+    "outputs": [
+      "end_of_turn",
+      "will_continue",
+      "backchannel",
+      "barge_in",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "echo",
+      "voice_activity"
+    ],
+    "scripted": {
+      "playback_only": {
+        "n": 24,
+        "echo_flags": 24,
+        "interrupts": 0
+      },
+      "barge": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 24
+      },
+      "ack": {
+        "n": 24,
+        "echo_flags": 0,
+        "interrupts": 2
+      }
+    },
+    "turns": {
+      "clean_eng": {
+        "n": 8,
+        "end_correct": 7,
+        "language_correct": 8,
+        "sentence_correct": 7,
+        "phone_flags": 0,
+        "noise_flags": 0,
+        "end_ms": [
+          500,
+          200,
+          328.0,
+          200
+        ],
+        "partial_ms": [
+          1500.0,
+          1500.0,
+          1500.0,
+          1500.0
+        ]
+      },
+      "clean_hin": {
+        "n": 8,
+        "end_correct": 4,
+        "language_correct": 4,
+        "sentence_correct": 4,
+        "phone_flags": 0,
+        "noise_flags": 0,
+        "end_ms": [
+          1500.0,
+          200,
+          1200,
+          200
+        ],
+        "partial_ms": [
+          800,
+          200,
+          1500.0,
+          200
+        ]
+      },
+      "landline_eng": {
+        "n": 8,
+        "end_correct": 8,
+        "language_correct": 8,
+        "sentence_correct": 8,
+        "phone_flags": 8,
+        "noise_flags": 0
+      },
+      "landline_hin": {
+        "n": 8,
+        "end_correct": 4,
+        "language_correct": 3,
+        "sentence_correct": 4,
+        "phone_flags": 8,
+        "noise_flags": 0
+      },
+      "noise5_eng": {
+        "n": 8,
+        "end_correct": 7,
+        "language_correct": 8,
+        "sentence_correct": 6,
+        "phone_flags": 0,
+        "noise_flags": 8
+      },
+      "noise5_hin": {
+        "n": 8,
+        "end_correct": 4,
+        "language_correct": 5,
+        "sentence_correct": 4,
+        "phone_flags": 0,
+        "noise_flags": 8
+      }
+    },
+    "code": "6c5869b2e185120bf754a0904f82f4e30eb62eab781c1938866c94937ecf0a81",
+    "source": "53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e",
+    "sha256": "be9dd80dc7eee3051af5eb3ac8777f9ba3bfff2fe7e6acbc281a6ab9c463670a",
+    "bytes": 10350096,
+    "choice": "echo",
+    "actual": {
+      "room": {
+        "positive": 656,
+        "caught": 543,
+        "negative": 1130,
+        "false": 23,
+        "talk": 711,
+        "veto": 12,
+        "stops": 1
+      },
+      "500": {
+        "positive": 299,
+        "negative": 1206,
+        "caught": 74,
+        "stops": 30
+      },
+      "300": {
+        "positive": 299,
+        "negative": 1206,
+        "caught": 58,
+        "stops": 60
+      }
+    },
+    "confirmation": "46ef28525e3b9442d5cc3eeae2356809e6e3a96e2f3bb39ee52edf365b3f7473"
+  },
+  "package": {
+    "results": {
+      "partner": {
+        "caught": 78,
+        "stops": 28,
+        "false_echo": 134
+      },
+      "tts": {
+        "caught": 66,
+        "stops": 126,
+        "false_echo": 254
+      }
+    },
+    "sha256": "7b925758539c932923770382d1078f2187f59b2d378577a377d1922763d6f04b",
+    "source": "be9dd80dc7eee3051af5eb3ac8777f9ba3bfff2fe7e6acbc281a6ab9c463670a",
+    "code": "581076e70e9424d228ef218751d4cf17f7a6c8ddc8a985148cc9bbe95c3666e8",
+    "bytes": 10351850,
+    "inputs": "0c530dcd40eadb60de7c84a9fab8f769ae7ab7c1336cffebd0da065d8a318b11",
+    "weights": "eed3812d68ae41a4f3220f1a962c352417d5b405586f7eefae50cbbff2a1ce2d",
+    "outputs": [
+      "end_of_turn",
+      "will_continue",
+      "backchannel",
+      "barge_in",
+      "language",
+      "phone_line",
+      "noise",
+      "speaking_rate",
+      "sentence_complete",
+      "echo",
+      "voice_activity"
+    ],
+    "defaults": {
+      "end_of_turn_threshold": 0.81,
+      "silence_slope": 3.0,
+      "hold_threshold": 0.5,
+      "max_hold_ms": 1500,
+      "barge_in_threshold": 0.5,
+      "echo_threshold": 0.5,
+      "reply_timeout_ms": 1500
+    }
+  },
+  "plan_file": "{\n \"source\":\"53d0f24d0e02004b4859df1caf5fcb17725c13a9983270b3d7fab95204080a8e\",\n \"selection\":\"No training. Use existing dev activations to blend earlier interruption/echo weights, requiring no net deterioration in catches, false stops, echo detections or false vetoes on each development set. Retain all 11 outputs including VAD.\",\n \"confirmation\":\"Use 43 v0.9.3 replay conversations for paired regression, never select weights using those rows. Verify both 300 and 500ms mixed interruption and false stops. New simulated room echo from these 43 calls using deterministic ID sampling up to 20 agent and 20 overlap and 5 caller cases per call. No lower recall, no higher double-talk vetoes, overall false flags or playback stops. Preserve earlier turn, language, sentence, VAD, phone, noise and rate scores exactly. Reject an edit on any hard regression. No independent real-speaker claims.\",\n \"speed\":\"Head to head on CPU, same four threads, warm one worker per model, 128 mixed validation windows per run, rotating order. Report Node round trips and inference separately. Full must use all outputs. Report medians and p95. Test twice and compare against Smart Turn and v0.9.3.\"\n}\n",
+  "late-plan_file": "{\"status\":\"Secondary experiment after seeing general regression at 300 ms. Keep ordinary policy unchanged. Do not promote at 500 ms if losses occur on the additional stress check.\",\"condition\":\"Reuse 1505 validation onsets at 500ms. Replace the conversational partner by a different unrelated scripted TTS playback with simulated room echo. Cycle the two voices and eight English/Hindi phrases, ending inside the phrase. Evaluate fixed edits only. Require more interruptions, no additional false stops, and no additional false echo flags compared with v0.9.3. Reused calls cannot confirm new speakers.\"}\n",
+  "files": {
+    "eval/room_cases.py": "5132c6ca28cb8dff64ae910f81c5d887e0ea7545a948968669093cad8518aa85",
+    "eval/pack_report.py": "be5dcebc892df0bdffa55cc515a953accbbebcc88455123c5c0c76be5f369bcd",
+    "training/model/pack_full.py": "652ef772c3b7934b3fa5883e6a77f1c7f094bd641fd6038279eaf12e59fd25e8",
+    "training/model/playback_branch.py": "75f87dbd17d383f1b129f89fcb047ebc3ba29578cfb088ba6eee9132a126b9cd",
+    "python/cuewise/runtime.py": "d9ed1c57071cb00f793a7355593b2478913c3817e7880efc4903f029504c5799",
+    "python/cuewise/worker.py": "63e346a62c2a7cc03b00908189bbdf9c8893f2a7d1f6cd0e1bbac879ee7d39f7",
+    "js/voice.mjs": "83eb19f549a30238c2612de2b5d4a717294028dae6109001f8f50ff208eb015d",
+    "js/cuewise.mjs": "4bd45fe0e53ac78ad3f317c647a0bd3ae3ae68244354f87b1b7a991f54a59777",
+    "js/full-latency.mjs": "c3a439095caca506f431e4b3561a05208a9ed0c3b03ac05c87bf7bea5addf781",
+    "eval/node_windows.py": "b39d2799b8426729bd30d22294bfe4a15eee318a701fb35f0f67e8e018061387"
+  },
+  "timing_protocol": {
+    "speed1": "intermediate, JSON base64",
+    "speed2": "intermediate, JSON base64",
+    "timing1": "final, PCM frames",
+    "timing2": "final, PCM frames"
+  }
+}

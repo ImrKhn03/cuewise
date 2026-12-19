@@ -23,7 +23,7 @@ class Cue:
     echo: float | None = None
     """While the agent speaks: the agent's own voice picked up by the caller's microphone."""
     request_stable: float | None = None
-    """Reserved (later versions): the request will not change, so a draft reply can start."""
+    """Optional score for speculative drafting. A draft still needs a confirmed turn end."""
     language: str | None = None
     """The language the caller is speaking (ISO 639-3 code such as "eng" or "hin")."""
     language_probability: float | None = None
@@ -43,6 +43,16 @@ class Cue:
     action: Action = "wait"
     inference_ms: float = 0.0
     model: str = ""
+    voice_activity: float | None = None
+    """Recent speech on the microphone. This can include speech from a loudspeaker."""
+    language_probability_in_list: float | None = None
+    """The selected language's share of the requested languages' combined score."""
+    language_list_mass: float | None = None
+    """How much of the original probability distribution the list covers."""
+    unrestricted_language: str | None = None
+    unrestricted_language_probability: float | None = None
+    outside_language_list: bool | None = None
+    """True when the unrestricted winner is absent from the supplied list."""
 
     def as_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -69,13 +79,16 @@ def holds(probabilities: dict[str, float], policy: Policy) -> bool:
 
 
 def reply_after_ms(probabilities: dict[str, float], policy: Policy) -> float | None:
-    """The length of silence at which `decide` says "end_turn" for these scores; None when the policy does not count
-    silence or the model has no end-of-turn head."""
+    """The length of silence at which `decide` says "end_turn" for these scores; None when the policy has neither a timeout
+    nor a silence slope or the model has no end-of-turn head."""
     end_of_turn = probabilities.get("end_of_turn")
-    if end_of_turn is None or not policy.silence_slope:
+    if end_of_turn is None or not (policy.silence_slope or policy.timeout_ms):
         return None
     held = policy.max_hold_ms if holds(probabilities, policy) else 0
-    return float(math.ceil(max(needed_silence_ms(end_of_turn, policy), held)))
+    deadline = max(needed_silence_ms(end_of_turn, policy), held)
+    if policy.timeout_ms:
+        deadline = min(deadline, policy.timeout_ms)
+    return float(math.ceil(deadline))
 
 
 def decide(probabilities: dict[str, float], policy: Policy, agent_speaking: bool, silence_ms: float = 0.0) -> Action:
@@ -88,7 +101,9 @@ def decide(probabilities: dict[str, float], policy: Policy, agent_speaking: bool
         echo = probabilities.get("echo")
         if echo is not None and echo >= policy.echo_threshold:
             return "ignore"  # the agent's own voice coming back through the caller's microphone
-        return "interrupt" if barge_in >= policy.barge_in_threshold else "ignore"
+        return "interrupt" if barge_in >= policy.barge_threshold else "ignore"
+    if probabilities.get("end_of_turn") is not None and policy.timeout_ms and silence_ms >= policy.timeout_ms:
+        return "end_turn"
     held_long_enough = silence_ms > 0 and silence_ms >= policy.max_hold_ms
     if holds(probabilities, policy) and not held_long_enough:
         return "hold"
