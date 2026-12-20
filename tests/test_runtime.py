@@ -29,7 +29,7 @@ def test_telephone_audio_is_resampled_to_16k_and_windowed_to_8s():
 
 
 def test_policy_actions_follow_thresholds_and_agent_state():
-    p = Policy(end_of_turn_threshold=0.6, hold_threshold=0.5, barge_in_threshold=0.7)
+    p = Policy(end_of_turn_threshold=0.6, hold_threshold=0.5, max_hold_ms=1500, barge_in_threshold=0.7)
     assert decide({"end_of_turn": 0.9}, p, agent_speaking=False) == "end_turn"
     assert decide({"end_of_turn": 0.5}, p, agent_speaking=False) == "wait"
     assert decide({"end_of_turn": 0.9, "will_continue": 0.8}, p, agent_speaking=False) == "hold"
@@ -52,6 +52,19 @@ def test_a_long_silence_counts_towards_replying_when_the_policy_has_a_slope():
     assert reply_after_ms({"end_of_turn": 0.05}, sloped) > reply_after_ms(unsure, sloped)   # surer of "not finished": longer
     assert math.isfinite(reply_after_ms({"end_of_turn": 0.0}, sloped))
     assert decide({"barge_in": 0.2, "end_of_turn": 0.9}, sloped, True, silence_ms=5000) == "ignore"  # the agent's turn
+
+
+@pytest.mark.parametrize("ms", [0, 224, 512, 800, 1499, 1500])
+@pytest.mark.parametrize("finish", [.01, .4, .95])
+def test_continuation_cannot_change_default_action_or_deadline(ms, finish):
+    policy = Policy(end_of_turn_threshold=.81, silence_slope=3.)
+    scores = {"end_of_turn":finish}
+    expected = decide(scores, policy, False, ms)
+    assert policy.max_hold_ms == 0 and expected != "hold"
+    for continuation in (0., .5, 1.):
+        cue = dict(scores, will_continue=continuation)
+        assert decide(cue, policy, False, ms) == expected
+        assert reply_after_ms(cue, policy) == reply_after_ms(scores, policy)
 
 
 def test_a_hold_gives_way_once_the_silence_has_lasted_max_hold_ms():
@@ -295,7 +308,7 @@ def test_a_model_without_the_echo_skill_ignores_agent_audio():
 
 def test_timeout_is_a_hard_deadline_even_for_low_scores_and_holds():
     scores = {"end_of_turn": 0.01, "will_continue": 0.91}
-    p = Policy(end_of_turn_threshold=0.6529, silence_slope=0.2872)
+    p = Policy(end_of_turn_threshold=0.6529, silence_slope=0.2872, max_hold_ms=1500)
     assert reply_after_ms(scores, p) == 1500
     assert decide(scores, p, False, 1499) == "hold"
     assert decide(scores, p, False, 1500) == "end_turn"

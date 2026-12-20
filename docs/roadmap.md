@@ -2,6 +2,12 @@
 
 19 December 2026 · Imran Khan · Research and engineering plan
 
+**Current priority — turn timing.** Complete [the delay checks](delay-plan.md) before starting the next capability. Keep the incumbent if a candidate regresses. Continue in order through interruptions and echo, multilingual accuracy, remaining skills, consolidation and release validation.
+
+**Timing policy, 19 December.** The default reply no longer waits on the continuation score. The finish score and silence rule remain active. This user-selected change increases premature replies on development calls. Keep Phase 1 open until the [timing checks](delay-plan.md) pass. No experimental projection has been promoted.
+
+**Scope change, 19 December.** Phone detection and speaking-rate adaptation are out of scope. Preserve existing output fields for client compatibility. Continue testing conversational accuracy on telephone audio.
+
 **[First release plan](v1-release-plan.md)** · Two working days to assess a candidate, followed by independent checks, a pilot and a rollback rehearsal. Full v0.9.7 remains the evaluation baseline.
 
 **[Room noise and interruption update](room-filter.md)** · A single experimental v0.9.8 file now includes spectral suppression. The revised interruption weights retained 61 timely stops and reduced false stops to 19. On six simulated distant voices, the console filter reduced starts from six to two while waiting for a reply. Automatic digit masking still leaks speech.
@@ -31,14 +37,14 @@
 
 **Current decision.** Leave the checkout defaults unchanged. Python's `Cuewise.load()` selects Smart Turn v3.2 and Node's `loadFull()` selects Full v0.9.4 in the checkout. Pass the same explicit Full file to both clients for evaluation and verify its hash. Use the v0.9.7 package to compare decisions alongside the agent. Use the live stream for estimated starts or the fixed read for known timestamps. Keep the optional room guard off by default. It reduced playback-only windows containing activity, but new false starts rose from 108 to 113 windows out of 297. A VAD start indicates speech on the microphone and can include playback echo. Require a separate interruption decision. A VAD end indicates a gap that still needs a turn decision. Keep production cancellation and language routing with the current host. See the [measurement record](full-v094.json) for settings, replays and hashes.
 
-[Next steps](#what-to-do-next) · [Scoreboard](#scoreboard) · [Seven phases](#seven-phases-to-release) · [Capabilities](#capability-register)
+[Next steps](#what-to-do-next) · [Scoreboard](#scoreboard) · [Seven phases](#release-sequence) · [Capabilities](#capability-register)
 
 ## What to do next
 
-1. **Make the current build easy to verify.** Run the packaged Node and Python clients outside the checkout, compare all eleven audio outputs, and replay 32 ms packets against the offline decisions. Record model computation, queuing, scheduled reply delay and actual stop delay separately.
-2. **Measure speed fairly.** Compare warmed Node clients on the same 128 windows in opposite orders with four CPU threads. Require both median and p95 to improve in both runs with all outputs. Measure 1, 4 and 8 simultaneous requests separately. Retain the full context and reject graph rewrites that change protected scores.
-3. **Reduce false stops before automatic cancellation.** Use only training and development recordings for the new weights. Compare correct, unwanted and mistimed stops, for both estimated and supplied starts. Require no regression on any of these in independent calls. On fresh device recordings require at least 80% echo detection and at most 1% false flags on callers per group.
-4. **Improve short, multilingual calls.** Learn on more voices and channels in English, Indian and European languages. Compare donated weight projections with direct fits. Keep a donor only if it helps. Check 48-way results and realistic shortlists separately. The 25 additions need at least 70% whole and 55% three-second accuracy, with protected English, Hindi and existing-language performance retained.
+1. **Finish turn timing first.** Keep the continuation hold disabled. Compare against the current deadline and the historical cut-in count on identical recordings. Use the [32 ms tests](delay-plan.md) before judging an improvement. Separate the time to decide from the time to hear speech. Keep the other phases queued.
+2. **Verify caller speech before tuning interruptions.** Start with the [foreground speech checks](#foreground-speech-checks). Then compare correct, unwanted and mistimed stops for both estimated and supplied starts. Require no regression on independent calls. On fresh device recordings require at least 80% echo detection and at most 1% false flags on callers per group.
+3. **Improve short, multilingual calls.** Learn on more voices and channels in English, Indian and European languages. Compare donated weight projections with direct fits. Keep a donor only if it helps. Check 48-way results and realistic shortlists separately. The 25 additions need at least 70% whole and 55% three-second accuracy, with protected English, Hindi and existing-language performance retained.
+4. **Check remaining skills and speed.** Verify each skill in the release sequence below. Run the packaged Node and Python clients outside the checkout and check all protected outputs. Compare warmed Node clients on the same 128 windows in opposite orders with four CPU threads. Require both median and p95 to improve in both runs with all outputs. Measure 1, 4 and 8 simultaneous requests separately.
 5. **Validate the complete agent.** Seal the chosen file and settings before reading new evaluation outcomes. Include genuine caller accents, code switches, digits and corrections. Measure speech-to-text, drafting, first audible response and masking with the host stack. Verify the caller's consent and data handling before using production recordings. A release date depends on those checks.
 
 ## Completed encoder experiment with Whisper base
@@ -118,21 +124,35 @@ The [LiveKit eot-bench table](https://github.com/livekit/eot-bench) reports diff
 
 The proposed target is to match or beat both mini figures. Full is 9.3 percentage points and 145 ms away on the current estimates. Our implementation scores Smart Turn at 46.7% and 1,370 ms. Confirm with the official evaluator and a pinned revision before publishing a ranking. The English benchmark and the Pipecat replay reuse recordings, so they do not provide two independent confirmations.
 
-## Seven phases to release
+## Release sequence
+
+Baseline checks apply throughout. Complete one phase before starting the next. A failed experiment leaves the previous model in place. A phase needs measured progress on its primary outcome and no regression on the protected comparisons. Keep any unverified candidate out of the default path.
 
 | Phase | Work and evidence needed to advance |
 | --- | --- |
 | **0 · Establish a trustworthy baseline** | Preserve code, model hashes, data splits and settings. Regenerate legacy replays. Apply the Whisper-base rule above. Produce a report for each graph and exclude any checkpoint with overlapping training and validation calls. |
-| **1 · Improve real turn timing** | Compare a Silero-based fixed silence wait, Smart Turn and Full with the same detector and audio. Test hosts that ask once separately from those that ask repeatedly. At matched cut-in rates, improve delay and the share handed off within 500 ms. |
-| **2 · Improve the model where it fails** | Group errors by short replies, thinking pauses, numbers, accents, overlap and noise. Try a frozen encoder with a different pooling layer first. If needed, run a small labelled-data experiment and compare it with teacher supervision. Scale only when the improvement survives a speaker-disjoint check. |
-| **3 · Add transcript assistance** | Use partial transcripts for cancellable drafts and finalized timestamps for a separate recording branch. Measure time saved, wasted drafts, corrections and masking misses. Never send a draft, execute tools or play speech before confirmation. |
-| **4 · Establish language coverage** | Start with English and Hindi. Add consented Hinglish conversations and evaluate code switches separately. Expand to the other 12 benchmark languages as audio becomes available. Publish results for each language and restrict claims to those tested. |
-| **5 · Validate interruptions and echo** | Test genuine interruptions, acknowledgements and speakerphone echo with synchronized tracks. Use [TurnBench v2](https://turnbench.sesame.com/) alongside the runtime test. The maintainers report that v1 recall could reward delayed or repeated predictions. Track false stops, missed interruptions and time to yield. |
-| **6 · Demonstrate and release** | Run a pilot of at least 200 turns per stack in Pipecat and our engine. Use paired shadow predictions on the same calls, then a controlled live comparison for actual audio timing. Report results by conversation. Reproduce the build from a clean checkout, review redistribution terms, prepare a model card and rollback instructions, and obtain approval before publication. |
+| **1 · Improve real turn timing** | Compare a Silero-based fixed silence wait, Smart Turn and Full with the same detector and audio. Test hosts that ask once separately from those that ask repeatedly. At matched cut-in rates, improve delay and the share handed off within 500 ms. Group errors by short replies, thinking pauses, numbers, accents, overlap and noise. Try a frozen encoder with a different pooling layer first. If needed, run a small labelled-data experiment and compare it with teacher supervision. Scale only when the improvement survives a speaker-disjoint check. |
+| **2a · Caller speech and background noise** | Measure and reduce false VAD events before tuning interruptions. Protect quiet speech, short answers, existing turn timing and real interruptions. See the [foreground speech checks](#foreground-speech-checks). |
+| **2b · Interruptions and echo** | Test genuine interruptions, acknowledgements and speakerphone echo with synchronized tracks. Use [TurnBench v2](https://turnbench.sesame.com/) alongside the runtime test. Track false stops, missed interruptions and time to yield. |
+| **3 · Establish language coverage** | Start with English and Hindi. Add consented Hinglish conversations and evaluate code switches separately. Expand to the other 12 benchmark languages as audio becomes available. Publish results for each language and restrict claims to those tested. |
+| **4 · Complete remaining skills** | Use partial transcripts for cancellable drafts and finalized timestamps for a separate recording branch. Measure time saved, wasted drafts, corrections and masking misses. Never send a draft, execute tools or play speech before confirmation. Verify sentence completion and provider hints. |
+| **5 · Consolidate and benchmark** | Rebuild one Full model with every accepted edit. Check unchanged outputs, both client interfaces, CPU latency and packet backlog at the intended concurrency. |
+| **6 · Demonstrate and release** | Run a pilot of at least 200 turns per stack in Pipecat and our engine. The mic console's [Agent mode](../examples/mic_console/README.md#how-an-agent-call-runs) runs live Pipecat calls in which the chosen Cuewise file makes every turn decision, and journals every read. Use paired shadow predictions on the same calls, then a controlled live comparison for actual audio timing. Report results by conversation. Reproduce the build from a clean checkout, review redistribution terms, prepare a model card and rollback instructions, and obtain approval before publication. |
 
 **Proposed pilot decision.** Advance when the candidate breaks fewer turns than both baselines at matched mean handoff delay on each stack. Report p90 and first-audio latency, and require the share handed off within 500 ms to be within five percentage points of Smart Turn or better. The current v0.8 replay misses that last target. Treat 200 turns as a pilot size. If conversation-level uncertainty leaves the outcome unclear, collect more independent calls before claiming a win.
 
 **Release scope.** Ship one Full graph once it passes the timing, accuracy and reproducibility checks. Keep experimental features opt-in and report exactly which languages and capabilities passed. Treat broad multilingual coverage as a separate milestone.
+
+### Foreground speech checks
+
+**Queued for Phase 2a, after turn timing.** Speech on a TV or in another room can activate a speech detector. The event that matters to an agent is the caller taking the floor. Keep the raw speech probability for diagnostics and check what triggers each downstream action.
+
+1. Hand-label caller starts and ends, competing speech, non-speech sounds and playback on synchronized mic and speaker tracks. Include TV, another room, fans, typing, clicks, coughs, changing gain and initial digital silence. Pair them with quiet callers, short corrections and callers speaking over noise or playback. Separate speakers and rooms across fitting and verification.
+2. Replay identical 32 ms packets while listening, waiting for a reply and playing speech. Compare the Full model alone with the browser room filter on and off. Report false starts per noise-only minute, premature ends per caller turn, missed starts and ends, and median and p95 onset and endpoint delay. Break out quiet speech and each noise source.
+3. Trace each false event to any cancelled draft, lost reply, unintended response or playback stop. A background sound alone must never discard a pending answer or stop playback. Check for zero such failures on the fixed noise-only cases. Report counts and exposure time on new recordings.
+4. Fit a small foreground speech projection using causal features already available in Full. Compare at the same caller recall. Keep an edit only if it reduces false events without worsening quiet speech recall, onset or endpoint timing, turn decisions or timely interruption detection. Keep the existing model if extra buffering or a higher volume threshold hides misses.
+
+The [six simulated distant voices](room-filter.md) still produced two starts with the browser filter. That sample cannot establish reliability in real rooms. Unmatched events in the timing replay also need review before they can be called false alarms.
 
 ## Capability register
 
@@ -140,14 +160,14 @@ Run the same Full graph for all audio predictions. Use the transcript and record
 
 | Capability | Current state | Next proof |
 | --- | --- | --- |
-| Voice activity detection | Full with per-call streaming events in Python and Node | Measure quiet callers, real echo, missed speech starts and false events on live devices. |
-| Turn end and continuation | Full | Check finish and resume predictions separately and compare real deadlines. |
+| Voice activity detection | Full with per-call streaming events in Python and Node | Verify [foreground speech](#foreground-speech-checks) and the downstream actions caused by false starts and ends. |
+| Turn end | Full uses finish confidence and silence. The continuation score remains informational for timing. | Check deadlines and cut-ins on real pauses with the hold disabled. |
 | Interruption and backchannel | Full | Measure true interruptions lost and acknowledgements that wrongly stop playback. |
 | Echo | Full with a direct playback check and corrected echo classifier | Test real speakerphones and double talk. Include reference alignment errors. |
 | Language identification | Full v0.9.7 has 48 labels and optional shortlists. It identified 615/1,056 Indian phone clips and 173/1,200 multilingual conversation windows. | Keep automatic routing disabled until independently verified. Report per-language recall, out-of-list errors and abstention. |
-| Phone line and noise | Phone on Full. Noise on Full | Test actual carriers, devices and noisy rooms in addition to codec and noise transformations. |
+| Noise | Full estimates noise | Test actual carriers, devices and noisy rooms in addition to codec and noise transformations. |
 | Noise suppression | [Experimental spectral filter](room-filter.md) for outbound PCM in Python and Node | Compare quiet callers, transcription accuracy and other voices across real distances. Keep VAD and echo on synchronized input. |
-| Speaking rate and provider hints | Full estimates rate. Host rules suggest speed, silence and keyword hints | Compare rate error with a constant baseline on new callers. Check whether hints help digits and addresses. |
+| Provider hints | Host rules suggest silence and keyword settings | Check whether hints help digits and addresses. |
 | Sentence completion | Full. 94.2% on an earlier set of 2,000 English clips | Check incomplete thoughts and natural pauses on calls. A complete sentence can be followed by another. |
 | Request stability and reply reuse | Host supports speculative drafts and cancellation. No trained stability output in v0.9.4 | Label revisions, measure draft reuse and ensure a correction invalidates stale text. |
 | Personal information masking and optional profanity bleeps | Buffered host helper with timed words and supplied sensitive spans | Test spoken numbers, names, addresses, late corrections and missing timestamps. Discard unreviewed audio. No guarantee of automatic PII removal. |

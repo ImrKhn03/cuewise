@@ -1,0 +1,679 @@
+{
+  "graph": "9063a1ce268f0f0667098142113dd0fc12de459869e118f2fa6a122d87ded649",
+  "policy": {
+    "end_of_turn_threshold": 0.81,
+    "silence_slope": 3.0,
+    "hold_threshold": 0.5,
+    "max_hold_ms": 0,
+    "barge_in_threshold": 0.5,
+    "echo_threshold": 0.5,
+    "reply_timeout_ms": 1500
+  },
+  "code": "18fcbb0b94993ce4d90550257628de07b25da90f554d5a14aad314c4d4ab6221",
+  "reader": "26ac62a985d16345a10bb922755d28fcaaed5f7b0a5e14df4c739b085216d23c",
+  "timer": "c0cc506e31affe603e6912d4898a2b5c2fdbd0995c18c54e3b96d39408fb64a6",
+  "weights": "8798b7376d6546c165dc1b508317bb42a063df0fdb7a4566a62153f36c707e78",
+  "sets": {
+    "perit": {
+      "historical": {
+        "cuts": 40,
+        "missed": 16,
+        "early": 0,
+        "by_500": 184,
+        "unmatched_replies": 374,
+        "ceiling": 21,
+        "valid": 323,
+        "mean_ms": 554.1,
+        "p90_ms": 1478.4,
+        "valid_mean_ms": 507.05
+      },
+      "current": {
+        "cuts": 47,
+        "missed": 15,
+        "early": 0,
+        "by_500": 185,
+        "unmatched_replies": 381,
+        "ceiling": 2,
+        "valid": 324,
+        "mean_ms": 514.64,
+        "p90_ms": 864.0,
+        "valid_mean_ms": 468.84
+      },
+      "cap_800": {
+        "cuts": 60,
+        "missed": 13,
+        "early": 0,
+        "by_500": 185,
+        "unmatched_replies": 384,
+        "ceiling": 0,
+        "valid": 326,
+        "mean_ms": 488.5,
+        "p90_ms": 800.0,
+        "valid_mean_ms": 448.0
+      },
+      "read_480": {
+        "cuts": 47,
+        "missed": 15,
+        "early": 0,
+        "by_500": 209,
+        "unmatched_replies": 379,
+        "ceiling": 2,
+        "valid": 324,
+        "mean_ms": 507.47,
+        "p90_ms": 864.0,
+        "valid_mean_ms": 461.33
+      },
+      "due_first": {
+        "cuts": 47,
+        "missed": 15,
+        "early": 0,
+        "by_500": 185,
+        "unmatched_replies": 381,
+        "ceiling": 2,
+        "valid": 324,
+        "mean_ms": 514.45,
+        "p90_ms": 864.0,
+        "valid_mean_ms": 468.64
+      },
+      "weights": {
+        "cuts": 51,
+        "missed": 14,
+        "early": 0,
+        "by_500": 208,
+        "unmatched_replies": 381,
+        "ceiling": 0,
+        "valid": 325,
+        "mean_ms": 461.88,
+        "p90_ms": 768.0,
+        "valid_mean_ms": 416.98
+      },
+      "smart_one": {
+        "cuts": 81,
+        "missed": 15,
+        "early": 0,
+        "by_500": 180,
+        "unmatched_replies": 405,
+        "ceiling": 144,
+        "valid": 324,
+        "mean_ms": 852.77,
+        "p90_ms": 1536.0,
+        "valid_mean_ms": 822.62
+      },
+      "timer_800": {
+        "cuts": 36,
+        "missed": 14,
+        "early": 0,
+        "by_500": 0,
+        "unmatched_replies": 347,
+        "ceiling": 0,
+        "valid": 325,
+        "mean_ms": 857.49,
+        "p90_ms": 896.0,
+        "valid_mean_ms": 829.64
+      },
+      "matched_timer": {
+        "cuts": 157,
+        "missed": 9,
+        "early": 0,
+        "by_500": 258,
+        "unmatched_replies": 408,
+        "ceiling": 0,
+        "valid": 330,
+        "mean_ms": 505.2,
+        "p90_ms": 544.0,
+        "valid_mean_ms": 477.96
+      }
+    },
+    "otospeech_task": {
+      "historical": {
+        "cuts": 216,
+        "missed": 55,
+        "early": 0,
+        "by_500": 298,
+        "unmatched_replies": 450,
+        "ceiling": 93,
+        "valid": 639,
+        "mean_ms": 690.26,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 620.22
+      },
+      "current": {
+        "cuts": 237,
+        "missed": 38,
+        "early": 0,
+        "by_500": 301,
+        "unmatched_replies": 464,
+        "ceiling": 23,
+        "valid": 656,
+        "mean_ms": 611.41,
+        "p90_ms": 1408.0,
+        "valid_mean_ms": 559.71
+      },
+      "cap_800": {
+        "cuts": 282,
+        "missed": 30,
+        "early": 0,
+        "by_500": 301,
+        "unmatched_replies": 475,
+        "ceiling": 0,
+        "valid": 664,
+        "mean_ms": 552.81,
+        "p90_ms": 832.0,
+        "valid_mean_ms": 509.83
+      },
+      "read_480": {
+        "cuts": 236,
+        "missed": 36,
+        "early": 0,
+        "by_500": 332,
+        "unmatched_replies": 465,
+        "ceiling": 23,
+        "valid": 658,
+        "mean_ms": 603.3,
+        "p90_ms": 1408.0,
+        "valid_mean_ms": 554.02
+      },
+      "due_first": {
+        "cuts": 237,
+        "missed": 38,
+        "early": 0,
+        "by_500": 301,
+        "unmatched_replies": 464,
+        "ceiling": 23,
+        "valid": 656,
+        "mean_ms": 611.23,
+        "p90_ms": 1408.0,
+        "valid_mean_ms": 559.51
+      },
+      "weights": {
+        "cuts": 301,
+        "missed": 29,
+        "early": 0,
+        "by_500": 387,
+        "unmatched_replies": 496,
+        "ceiling": 0,
+        "valid": 665,
+        "mean_ms": 492.63,
+        "p90_ms": 800.0,
+        "valid_mean_ms": 448.53
+      },
+      "smart_one": {
+        "cuts": 164,
+        "missed": 98,
+        "early": 0,
+        "by_500": 303,
+        "unmatched_replies": 418,
+        "ceiling": 293,
+        "valid": 596,
+        "mean_ms": 965.99,
+        "p90_ms": 1536.0,
+        "valid_mean_ms": 877.53
+      },
+      "timer_800": {
+        "cuts": 217,
+        "missed": 67,
+        "early": 0,
+        "by_500": 0,
+        "unmatched_replies": 408,
+        "ceiling": 0,
+        "valid": 627,
+        "mean_ms": 890.14,
+        "p90_ms": 1014.4,
+        "valid_mean_ms": 824.55
+      },
+      "matched_timer": {
+        "cuts": 325,
+        "missed": 32,
+        "early": 0,
+        "by_500": 10,
+        "unmatched_replies": 465,
+        "ceiling": 0,
+        "valid": 662,
+        "mean_ms": 611.73,
+        "p90_ms": 640.0,
+        "valid_mean_ms": 568.6
+      }
+    },
+    "open_yap": {
+      "historical": {
+        "cuts": 80,
+        "missed": 119,
+        "early": 0,
+        "by_500": 160,
+        "unmatched_replies": 640,
+        "ceiling": 38,
+        "valid": 371,
+        "mean_ms": 821.88,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 603.08
+      },
+      "current": {
+        "cuts": 105,
+        "missed": 94,
+        "early": 0,
+        "by_500": 162,
+        "unmatched_replies": 700,
+        "ceiling": 0,
+        "valid": 396,
+        "mean_ms": 727.25,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 542.87
+      },
+      "cap_800": {
+        "cuts": 128,
+        "missed": 86,
+        "early": 0,
+        "by_500": 162,
+        "unmatched_replies": 732,
+        "ceiling": 0,
+        "valid": 404,
+        "mean_ms": 702.63,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 532.04
+      },
+      "read_480": {
+        "cuts": 103,
+        "missed": 93,
+        "early": 0,
+        "by_500": 168,
+        "unmatched_replies": 706,
+        "ceiling": 0,
+        "valid": 397,
+        "mean_ms": 720.85,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 537.39
+      },
+      "due_first": {
+        "cuts": 106,
+        "missed": 94,
+        "early": 0,
+        "by_500": 162,
+        "unmatched_replies": 700,
+        "ceiling": 0,
+        "valid": 396,
+        "mean_ms": 727.05,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 542.63
+      },
+      "weights": {
+        "cuts": 125,
+        "missed": 81,
+        "early": 0,
+        "by_500": 190,
+        "unmatched_replies": 806,
+        "ceiling": 0,
+        "valid": 409,
+        "mean_ms": 673.11,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 508.56
+      },
+      "smart_one": {
+        "cuts": 88,
+        "missed": 170,
+        "early": 0,
+        "by_500": 198,
+        "unmatched_replies": 507,
+        "ceiling": 122,
+        "valid": 320,
+        "mean_ms": 1015.25,
+        "p90_ms": 1568.0,
+        "valid_mean_ms": 755.6
+      },
+      "timer_800": {
+        "cuts": 90,
+        "missed": 108,
+        "early": 0,
+        "by_500": 0,
+        "unmatched_replies": 576,
+        "ceiling": 0,
+        "valid": 382,
+        "mean_ms": 991.67,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 846.83
+      },
+      "matched_timer": {
+        "cuts": 174,
+        "missed": 78,
+        "early": 0,
+        "by_500": 12,
+        "unmatched_replies": 732,
+        "ceiling": 0,
+        "valid": 412,
+        "mean_ms": 737.63,
+        "p90_ms": 1504.0,
+        "valid_mean_ms": 592.54
+      }
+    }
+  },
+  "smart": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+  "matched_timer": {
+    "perit": 448,
+    "otospeech_task": 544,
+    "open_yap": 544
+  },
+  "labels": {
+    "perit": "4df0b597bfea77c995ede3e719f01d700cecbae47fd88bd2f11643cc1405829f",
+    "otospeech_task": "7ef5c558877f2f87428af4161a0b2ae242b62a3e7cb65e3af459a4f081792e18",
+    "open_yap": "d6f2b18062d7df797abe786f9286fa0cc532dccaa9bd0de484f8d33f44addc75"
+  },
+  "control": "c3280d5c7f7e458b291b2d1a7011f698b65759baff932bd1300cb3c3d0e989f5",
+  "paired_vs_current": {
+    "historical": {
+      "conversations": 12,
+      "faster": 0,
+      "slower": 12,
+      "by_call_ms": [
+        94.63,
+        107.41,
+        43.72,
+        93.8,
+        74.77,
+        41.8,
+        22.47,
+        45.38,
+        47.16,
+        45.71,
+        29.54,
+        36.13
+      ],
+      "mean_change_ms_95": [
+        50.57,
+        87.65
+      ]
+    },
+    "current": {
+      "conversations": 12,
+      "faster": 0,
+      "slower": 0,
+      "by_call_ms": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_change_ms_95": [
+        0.0,
+        0.0
+      ]
+    },
+    "cap_800": {
+      "conversations": 12,
+      "faster": 12,
+      "slower": 0,
+      "by_call_ms": [
+        -24.62,
+        -77.45,
+        -59.16,
+        -58.2,
+        -44.02,
+        -22.2,
+        -23.83,
+        -12.8,
+        -35.79,
+        -61.71,
+        -6.56,
+        -12.39
+      ],
+      "mean_change_ms_95": [
+        -55.94,
+        -28.2
+      ]
+    },
+    "read_480": {
+      "conversations": 12,
+      "faster": 12,
+      "slower": 0,
+      "by_call_ms": [
+        -6.4,
+        -6.93,
+        -7.07,
+        -5.8,
+        -11.71,
+        -13.06,
+        -3.4,
+        -1.16,
+        -12.63,
+        -10.67,
+        -1.64,
+        -3.1
+      ],
+      "mean_change_ms_95": [
+        -9.41,
+        -5.89
+      ]
+    },
+    "due_first": {
+      "conversations": 12,
+      "faster": 3,
+      "slower": 0,
+      "by_call_ms": [
+        -0.2,
+        0.0,
+        0.0,
+        0.0,
+        -0.62,
+        -1.31,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_change_ms_95": [
+        -0.38,
+        0.0
+      ]
+    },
+    "weights": {
+      "conversations": 12,
+      "faster": 12,
+      "slower": 0,
+      "by_call_ms": [
+        -54.14,
+        -139.82,
+        -108.65,
+        -134.2,
+        -99.12,
+        -45.71,
+        -27.91,
+        -36.65,
+        -64.42,
+        -99.81,
+        -42.67,
+        -50.58
+      ],
+      "mean_change_ms_95": [
+        -111.01,
+        -60.65
+      ]
+    },
+    "smart_one": {
+      "conversations": 12,
+      "faster": 0,
+      "slower": 12,
+      "by_call_ms": [
+        288.0,
+        390.52,
+        304.19,
+        417.0,
+        320.62,
+        222.04,
+        219.91,
+        354.91,
+        425.26,
+        368.76,
+        435.69,
+        293.16
+      ],
+      "mean_change_ms_95": [
+        299.43,
+        376.4
+      ]
+    },
+    "timer_800": {
+      "conversations": 12,
+      "faster": 0,
+      "slower": 12,
+      "by_call_ms": [
+        264.42,
+        225.83,
+        319.63,
+        233.4,
+        320.31,
+        342.2,
+        296.17,
+        351.42,
+        290.95,
+        305.52,
+        453.74,
+        437.68
+      ],
+      "mean_change_ms_95": [
+        265.25,
+        327.73
+      ]
+    },
+    "matched_timer": {
+      "conversations": 12,
+      "faster": 7,
+      "slower": 5,
+      "by_call_ms": [
+        10.38,
+        -45.45,
+        32.0,
+        -49.0,
+        47.3,
+        -2.61,
+        -55.83,
+        -4.07,
+        -65.26,
+        -53.33,
+        101.74,
+        97.03
+      ],
+      "mean_change_ms_95": [
+        -26.9,
+        24.48
+      ]
+    }
+  },
+  "pooled": {
+    "historical": {
+      "cuts": 336,
+      "missed": 190,
+      "early": 0,
+      "by_500": 642,
+      "unmatched_replies": 1464,
+      "ceiling": 152,
+      "valid": 1333,
+      "mean_ms": 702.3,
+      "p90_ms": 1504.0,
+      "valid_mean_ms": 588.03
+    },
+    "current": {
+      "cuts": 389,
+      "missed": 147,
+      "early": 0,
+      "by_500": 648,
+      "unmatched_replies": 1545,
+      "ceiling": 25,
+      "valid": 1376,
+      "mean_ms": 627.14,
+      "p90_ms": 1504.0,
+      "valid_mean_ms": 533.47
+    },
+    "cap_800": {
+      "cuts": 470,
+      "missed": 129,
+      "early": 0,
+      "by_500": 648,
+      "unmatched_replies": 1591,
+      "ceiling": 0,
+      "valid": 1394,
+      "mean_ms": 586.69,
+      "p90_ms": 896.0,
+      "valid_mean_ms": 501.81
+    },
+    "read_480": {
+      "cuts": 386,
+      "missed": 144,
+      "early": 0,
+      "by_500": 709,
+      "unmatched_replies": 1550,
+      "ceiling": 25,
+      "valid": 1379,
+      "mean_ms": 619.79,
+      "p90_ms": 1504.0,
+      "valid_mean_ms": 527.45
+    },
+    "due_first": {
+      "cuts": 390,
+      "missed": 147,
+      "early": 0,
+      "by_500": 648,
+      "unmatched_replies": 1545,
+      "ceiling": 25,
+      "valid": 1376,
+      "mean_ms": 626.95,
+      "p90_ms": 1504.0,
+      "valid_mean_ms": 533.26
+    },
+    "weights": {
+      "cuts": 477,
+      "missed": 124,
+      "early": 0,
+      "by_500": 785,
+      "unmatched_replies": 1683,
+      "ceiling": 0,
+      "valid": 1399,
+      "mean_ms": 543.85,
+      "p90_ms": 928.0,
+      "valid_mean_ms": 458.75
+    },
+    "smart_one": {
+      "cuts": 333,
+      "missed": 283,
+      "early": 0,
+      "by_500": 681,
+      "unmatched_replies": 1330,
+      "ceiling": 559,
+      "valid": 1240,
+      "mean_ms": 956.64,
+      "p90_ms": 1536.0,
+      "valid_mean_ms": 831.72
+    },
+    "timer_800": {
+      "cuts": 343,
+      "missed": 189,
+      "early": 0,
+      "by_500": 0,
+      "unmatched_replies": 1331,
+      "ceiling": 0,
+      "valid": 1334,
+      "mean_ms": 915.54,
+      "p90_ms": 1504.0,
+      "valid_mean_ms": 832.17
+    },
+    "matched_timer": {
+      "cuts": 656,
+      "missed": 119,
+      "early": 0,
+      "by_500": 280,
+      "unmatched_replies": 1605,
+      "ceiling": 0,
+      "valid": 1404,
+      "mean_ms": 628.53,
+      "p90_ms": 704.0,
+      "valid_mean_ms": 554.32
+    }
+  }
+}

@@ -1,10 +1,11 @@
-// The test call. Microphone packets go to the local server, and the events it sends back drive the whole page.
+// The test call. Microphone packets go to the local server in Observe mode and to the call's Pipecat engine in Agent
+// mode; the reads that come back drive the whole page either way.
 import { $, esc, S, fresh, on, emit, api, post, ms, showError, clearError, toast } from './core.js';
 import { initView, log, showCue } from './view.js';
 import { initSettings, loadAgent, payload, fill, problem, input, agent, devices, ready, keyHint, consoleModels } from './settings.js';
 import { initTalk } from './talk.js';
-import { RoomGuard } from './realtime.js';
 import { initControls, enhance } from './controls.js';
+import { connect as connectPipecat, request as askPipecat, close as closePipecat } from './pipecat.js';
 
 const RECORD = 2049;      // one flag byte, 512 samples of the caller, 512 samples of the agent's playback
 const BATCH = 16;         // packets in one request at most
@@ -49,23 +50,7 @@ function openSession(defaults = false, preview = false) {
 function onEvent(e) {
   const st = S.stats, cue = e.cue;
   for (const key of ['t', 'ended_ms', 'onset_ms']) if (e[key] !== undefined) e[key] += S.base;
-  const guard = S.audio.guard;
-  if (guard) {
-    if (e.type === 'interrupt' && !guard.overlap) {
-      if (S.over) S.over.reason = 'too little nearby speech';
-      log({ type: 'info', t: e.t, title: 'Kept playing after a brief sound', text: 'Room filter overrode the stop request.' });
-      return;
-    }
-    if (e.type === 'reply') {
-      e.foreground = guard.speech;
-      guard.resetTurn();
-      if (!e.foreground) {
-        S.pause = null;
-        log({ type: 'info', t: e.t, title: 'Ignored a far or brief sound', text: `Your voice measures about ${Math.round(guard.voice)} dB at the microphone and this sound stayed under ${Math.round(guard.threshold)} dB. Any pending answer continues. Switch off "Filter faint room sounds" in Settings if your own speech is ignored.` });
-        return;
-      }
-    }
-  }
+  if (cue) delete cue.will_continue;      // the console never holds a reply for it
   switch (e.type) {
     case 'speech_start':
       st.voiced = true;
@@ -110,6 +95,12 @@ function onEvent(e) {
       if (S.over) S.over.stopped = true;
       S.marks.push({ t: e.t, kind: 'stop' });
       flash('stop', 'You interrupted', `caught ${ms(e.after_ms)} after you started`);
+      if (S.mode === 'agent' && !agent().autoStop) {
+        log(e);
+        log({ type: 'info', t: e.t, title: 'The agent keeps talking', text: 'Stopping on an interruption is switched off in Settings.' });
+        emit('event', e);
+        return;
+      }
       break;
     case 'agent_start':
       S.replied = null;
@@ -142,7 +133,6 @@ function onEvent(e) {
 function onPacket(packet) {
   if (!S.running) return;
   const st = S.stats;
-  S.audio.guard?.filter(packet);
   let energy = 0;
   for (let i = 0; i < packet.mic.length; i++) energy += packet.mic[i] * packet.mic[i];
   st.level = 10 * Math.log10(energy / packet.mic.length / 32768 ** 2 + 1e-10);
@@ -158,6 +148,9 @@ function onPacket(packet) {
   if (wake) wake();
 }
 
+// The reads for one batch of records: from the console server in Observe mode, from the Pipecat engine in Agent mode.
+const reads = async (sid, body) => (S.engine ? askPipecat(S.engine, body) : (await api(`/api/audio?sid=${sid}`, body)).json());
+
 // Sends what the microphone produced since the last answer, and applies the answer.
 async function pump() {
   const audio = S.audio;
@@ -168,31 +161,18 @@ async function pump() {
     }
     const batch = S.queue.splice(0, BATCH), body = new Uint8Array(batch.length * RECORD), sid = S.sid, sent = performance.now();
     batch.forEach((packet, i) => {
-      body[i * RECORD] = (packet.playing ? 1 : 0) | (S.floor && !packet.playing ? 2 : 0);   // 2: the caller took the floor
-      if (packet.veto && S.info.supports_veto) body[i * RECORD] |= 4;
-      if (S.floor && !packet.playing) S.floor = false;
+      body[i * RECORD] = packet.playing ? 1 : 0;
       body.set(new Uint8Array(packet.mic.buffer), i * RECORD + 1);
       body.set(new Uint8Array(packet.ref.buffer), i * RECORD + 1025);
     });
     try {
-      const out = await (await api(`/api/audio?sid=${sid}`, body)).json();
+      const out = await reads(sid, body);
       if (sid !== S.sid || S.audio !== audio) continue;       // the call was reopened meanwhile: this answer is stale
       S.stats.trip = performance.now() - sent;
       const events = [...out.events];
       if (out.frames.length !== batch.length) throw new Error('Capture and detector clocks diverged');
-      const filtered = S.info.model.skills.includes('noise_suppression');
-      if (filtered && S.mode === 'agent') {
-        if (!out.filtered) throw new Error('Missing filtered speech');
-        const pcm = Uint8Array.from(atob(out.filtered), c => c.charCodeAt(0));
-        if (pcm.length !== batch.length * 1024) throw new Error('Filtered audio lost alignment');
-        batch.forEach((packet, i) => { packet.mic = new Int16Array(pcm.buffer, i * 1024, 512); });
-      }
       for (const [i, frame] of out.frames.entries()) {
         const packet = batch[i];
-        if (packet.playing && !audio.wasPlaying) audio.guard?.resetTurn();
-        audio.wasPlaying = packet.playing;
-        audio.guard?.observe(packet.near);
-        emit('packet', packet);
         while (events.length && events[0].t <= frame[0]) {
           const event = events.shift();
           // Compare audio clock to audio clock. Includes packet queuing and inference.
@@ -279,13 +259,13 @@ async function start() {
   S.starting = true;
   clearError();
   let a = null;
+  const pipecat = S.mode === 'agent';
   try {
     S.clock = 0;
     await openSession(!S.info);
     S.agentError = null;
     const ctx = new AudioContext({ sampleRate: 16000, latencyHint: 'interactive' });
     a = S.audio = { ctx, node: null, agentGain: ctx.createGain(), mic: null, stream: null, sample: null };
-    if (S.mode === 'agent' && input().source !== 'sample' && $('room_guard').checked) a.guard = new RoomGuard();
     if (ctx.sampleRate !== 16000) throw new Error('This browser cannot record at 16 kHz. Use a current Chrome, Edge, Firefox or Safari.');
     await ctx.audioWorklet.addModule('capture-worklet.js');
     a.node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 2, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
@@ -302,19 +282,23 @@ async function start() {
     S.marks = [];
     S.queue = [];
     S.playing = false;
-    S.working = null;
+    if (pipecat) {
+      toast('Starting Pipecat…');
+      const call = await connectPipecat(a, agent());
+      if (S.audio !== a) return closePipecat(call);
+      S.engine = call;
+    }
     await connectInput();
     await ctx.resume();
     if (S.audio !== a) return;
     S.running = true;       // packets count from here
     const setup = agent(), choice = input();
-    log({ type: 'call', t: 0, ...(S.mode === 'agent' ? { provider: setup.provider, llm_model: setup.model,
-      stt_model: setup.stream ? 'scribe_v2_realtime' : setup.stt_model, tts_model: setup.tts_model,
-      masked: Boolean(setup.mask), auto_stop: setup.autoStop, word_stop: setup.wordStop } : {}),
-      mic: { echo_cancellation: choice.aec, noise_suppression: choice.ns, auto_gain: choice.agc, room_guard: Boolean(a.guard) }, text: `${S.info.model.label} · ${S.mode === 'agent' ? 'agent mode' : 'observe mode'} · ${S.info.detector}` });
+    log({ type: 'call', t: 0, ...(pipecat ? { engine: 'pipecat', provider: setup.provider, llm_model: setup.model,
+      stt_model: 'scribe_v2_realtime', tts_model: setup.tts_model, auto_stop: setup.autoStop, pace: setup.pace } : {}),
+      mic: { echo_cancellation: choice.aec, noise_suppression: choice.ns, auto_gain: choice.agc },
+      text: `${S.info.model.label} · ${pipecat ? 'agent mode on Pipecat' : 'observe mode'} · ${S.info.detector}` });
     show(true);
     pump();
-    emit('started');
   } catch (error) {
     stop();
     showError(error.message);
@@ -346,12 +330,14 @@ function stop() {
     S.sid = null;
     post('/api/close?sid=' + sid, {}).catch(() => {});
   }
+  if (S.engine) {
+    closePipecat(S.engine);
+    S.engine = null;
+  }
   if (!a) return;
-  emit('stopped');        // while the audio still exists, so a reply in progress can be cut cleanly
   S.running = false;
   S.audio = null;
   S.playing = false;
-  S.working = null;
   S.pause = null;
   S.flash = null;
   S.queue = [];

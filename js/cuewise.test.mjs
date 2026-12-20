@@ -40,3 +40,24 @@ test('local graphs and independent timer options', {
   }
   await assert.rejects(cw.predict(pcm), /closed/);
 });
+
+const fullPreview = 'runs/full-v098/room-filter/cuewise-full.onnx';
+test('a continuation score cannot block the default Full worker reply even with zero silence',
+  { skip: !existsSync(fullPreview) }, async () => {
+    // Force both thresholds to pass, independent of the sound in this fixture.
+    const policy = { hold_threshold: 0, end_of_turn_threshold: 0 };
+    const pcm = Buffer.alloc(32000);
+    for (const hold of [undefined, 0, 1500]) {
+      const cw = await loadCuewise({ model: fullPreview, python, policy: { ...policy, max_hold_ms: hold } });
+      try {
+        for (const silenceMs of [0, 224, 512]) {
+          const { action, cue } = await cw.predict(pcm, { silenceMs });
+          assert.ok(Number.isFinite(cue.will_continue));
+          assert.equal(action, hold ? 'hold' : 'end_turn');
+          assert.equal(cue.reply_after_ms, hold || 0);
+        }
+      } finally {
+        await cw.close();
+      }
+    }
+  });

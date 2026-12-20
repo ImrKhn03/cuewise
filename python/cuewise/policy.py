@@ -5,8 +5,8 @@ Settings come from constructor arguments or a TOML file (`Policy.from_toml("cuew
     [cuewise]
     end_of_turn_threshold = 0.65  # higher = fewer cut-offs, slower replies
     silence_slope = 0.29          # how much each second of the caller's silence counts towards replying
-    hold_threshold = 0.5          # will_continue probability that holds the reply
-    max_hold_ms = 1500            # never hold longer than this after a pause
+    max_hold_ms = 0               # continuation is informational by default
+    hold_threshold = 0.5          # used only with an explicit positive max_hold_ms
     barge_in_threshold = 0.7      # optional override, otherwise the file's recommendation or 0.7
     echo_threshold = 0.5          # echo probability above which a "barge-in" is taken for the agent's own voice
 
@@ -31,7 +31,7 @@ class Policy:
     end_of_turn_threshold: float | None = None
     silence_slope: float | None = None
     hold_threshold: float = 0.5
-    max_hold_ms: int = 1500
+    max_hold_ms: int = 0
     barge_in_threshold: float | None = None
     echo_threshold: float = 0.5
     # None uses the repeated-read engine default for timed models. Zero leaves timeout to the host.

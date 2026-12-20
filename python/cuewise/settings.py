@@ -11,6 +11,7 @@ from typing import Literal, Sequence
 
 AnswerType = Literal["free", "yes_no", "digits", "date", "name", "address", "email"]
 TYPICAL_WORDS_PER_MINUTE = 160.0
+TYPICAL_SYLLABLES_PER_SECOND = 3.67  # median label of the speaking-rate head's validation clips (1,643, Open Yap)
 
 
 @dataclass(frozen=True)
@@ -38,11 +39,16 @@ def speaking_rate(words: Sequence[Word]) -> float | None:
     return len(timed) / seconds * 60 if seconds > 0 else None
 
 
+def pace_speed(rate: float | None, typical: float = TYPICAL_SYLLABLES_PER_SECOND) -> float:
+    """The voice speed that follows a caller's rate (a model's `speaking_rate` by default), within 0.85-1.15."""
+    if rate is None:
+        return 1.0
+    return round(min(1.15, max(0.85, 1.0 + (rate / typical - 1.0) * 0.5)), 2)
+
+
 def suggested_settings(words: Sequence[Word] = (), next_answer: AnswerType = "free",
                        base_end_of_turn_ms: int = 350) -> SuggestedSettings:
-    rate = speaking_rate(words)
-    speed = 1.0 if rate is None else min(1.15, max(0.85, 1.0 + (rate / TYPICAL_WORDS_PER_MINUTE - 1.0) * 0.5))
     end_of_turn = {"digits": 2.0, "address": 2.0, "email": 2.0, "date": 1.5, "name": 1.5}.get(next_answer, 1.0)
     hints = {"digits": ("zero", "oh", "double"), "email": ("at", "dot", "underscore")}.get(next_answer, ())
-    return SuggestedSettings(tts_speed=round(speed, 2), stt_end_of_turn_ms=int(base_end_of_turn_ms * end_of_turn),
-                             keyword_hints=hints)
+    return SuggestedSettings(tts_speed=pace_speed(speaking_rate(words), TYPICAL_WORDS_PER_MINUTE),
+                             stt_end_of_turn_ms=int(base_end_of_turn_ms * end_of_turn), keyword_hints=hints)

@@ -1,5 +1,5 @@
-"""Vertex AI in the mic console's agent mode: reading a service-account key file, signing in with it, and what
-Vertex AI is sent. The key is made here at test time and belongs to no account."""
+"""Vertex AI in the mic console's agent mode: reading a service-account key file, signing in with it, and the access
+token a call's Pipecat engine is given. The key is made here at test time and belongs to no account."""
 import base64
 import hashlib
 import json
@@ -27,14 +27,6 @@ from test_mic_agent import EARS, Net  # noqa: E402
 TOKEN = "ya29.made-up-token-0123456789"
 SIGNED_IN = (200, dict(access_token=TOKEN, expires_in=3599, token_type="Bearer"))
 SMALL = [p for p in range(3, 2000, 2) if all(p % q for q in range(3, int(p ** 0.5) + 1, 2))]
-HOST = "https://aiplatform.googleapis.com"
-MODEL_PATH = "/v1/projects/demo-project-123/locations/{0}/publishers/google/models/{1}:generateContent"
-
-
-@pytest.fixture(autouse=True)
-def plain_requests(monkeypatch):
-    """These tests are about the plain requests. Streams are in test_mic_stream.py."""
-    monkeypatch.setattr(pv.Client, "streaming", False)
 
 
 def prime(bits, rng):
@@ -100,10 +92,6 @@ def key_file(made, **changes):
 
 def session(made):
     return vx.Session(vx.ServiceAccount.parse(key_file(made)))
-
-
-def answered(text, **more):
-    return 200, dict(candidates=[dict(content=dict(role="model", parts=[dict(text=text, **more)]), finishReason="STOP")])
 
 
 def unpadded(text):
@@ -178,12 +166,11 @@ def test_openssl_accepts_our_signature_made_with_a_key_openssl_wrote(tmp_path):
 
 
 def test_signing_in_sends_a_signed_statement_and_the_token_is_kept_until_it_is_nearly_over(made, monkeypatch):
-    monkeypatch.setattr(vx.Vertex, "levels", {})
-    now, turns = [1_800_000_000.0], [dict(user="Hi", agent=None)]
-    net = Net(SIGNED_IN, answered("Hello."), answered("Again."), SIGNED_IN, answered("Later."))
+    now = [1_800_000_000.0]
+    net = Net(SIGNED_IN, SIGNED_IN)
     client = vx.Vertex(session(made), net, "global", lambda: now[0])
-    assert client.reply("gemini-4-hydrogen", "Be brief.", turns)[0] == "Hello."
-    first, second = net.calls
+    assert client.token() == TOKEN
+    first, = net.calls
     assert (first["method"], first["url"]) == ("POST", "https://oauth2.googleapis.com/token")
     assert first["headers"] == {"Content-Type": "application/x-www-form-urlencoded"}
     form = urllib.parse.parse_qs(first["body"].decode())
@@ -195,81 +182,27 @@ def test_signing_in_sends_a_signed_statement_and_the_token_is_kept_until_it_is_n
         aud="https://oauth2.googleapis.com/token", iat=1_799_999_990, exp=1_800_003_590)
     opened = pow(int.from_bytes(unpadded(signature), "big"), made["e"], made["n"]).to_bytes(256, "big")
     assert opened.endswith(hashlib.sha256(f"{header}.{claims}".encode()).digest())
-    assert second["url"] == HOST + MODEL_PATH.format("global", "gemini-4-hydrogen")
-    assert second["headers"] == {"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}
-    assert net.sent(1) == dict(contents=[dict(role="user", parts=[dict(text="Hi")])],
-                               systemInstruction=dict(parts=[dict(text="Be brief.")]),
-                               generationConfig=dict(thinkingConfig=dict(thinkingLevel="LOW")))
     secret = made["pkcs8"].split("\n")[1][:40].encode()
     assert all(secret not in call["body"] and str(made["d"]).encode() not in call["body"] for call in net.calls)
     now[0] += 3200                                               # 399 s of the token left: still used
-    assert client.reply("gemini-4-hydrogen", "Be brief.", turns)[0] == "Again." and len(net.calls) == 3
+    assert client.token() == TOKEN and len(net.calls) == 1
     now[0] += 200                                                # 199 s left: sign in again first
-    assert client.reply("gemini-4-hydrogen", "Be brief.", turns)[0] == "Later."
-    assert [call["url"].split("/")[2] for call in net.calls[3:]] == ["oauth2.googleapis.com", "aiplatform.googleapis.com"]
+    assert client.token() == TOKEN and len(net.calls) == 2
 
 
-def test_a_location_picks_the_address_and_an_odd_one_is_refused(made, monkeypatch):
-    monkeypatch.setattr(vx.Vertex, "levels", {})
-    net = Net(SIGNED_IN, answered("Hallo."))
-    vx.Vertex(session(made), net, "europe-west4").reply("gemini-3.8-flash", "s", [dict(user="Hi", agent=None)])
-    assert net.calls[1]["url"] == ("https://europe-west4-aiplatform.googleapis.com"
-                                   + MODEL_PATH.format("europe-west4", "gemini-3.8-flash"))
-    assert net.sent(1)["generationConfig"] == dict(thinkingConfig=dict(thinkingLevel="MINIMAL"))
+def test_an_odd_location_is_refused_before_signing_in(made):
+    net = Net()
+    assert vx.Vertex(session(made), net, "europe-west4").location == "europe-west4"
     for odd in ("us central1", "evil.example/x", "a", "", "US-CENTRAL1", "global@evil.example", None, "x" * 40):
         with pytest.raises(ValueError, match="location"):
             vx.Vertex(session(made), net, odd)
-    assert len(net.calls) == 2
+    assert not net.calls
 
 
-def test_vertex_is_sent_its_own_turns_unchanged_and_reads_only_the_spoken_text(made, monkeypatch):
-    monkeypatch.setattr(vx.Vertex, "levels", {})
-    own = dict(model="gemini-4-hydrogen", parts=[dict(text="Hello!", thoughtSignature="c2ln")])
-    earlier = [dict(user="Hi", agent="Hello!", raw=own, by="vertex"),
-               dict(user="And?", agent="Yes.", raw=dict(model="gemini-3.8-flash", parts=[dict(text="Yes.")]), by="vertex"),
-               dict(user="Sure?", agent="Sure.", raw=[dict(type="model_output")], by="gemini"),
-               dict(user="Weather?", agent=None)]
-    reply = (200, dict(candidates=[dict(finishReason="STOP", content=dict(role="model", parts=[
-        dict(text="Let me think.", thought=True), dict(text="It is "), dict(text=" sunny.\n", thoughtSignature="bmV3")]))]))
-    net = Net(SIGNED_IN, reply)
-    text, raw = vx.Vertex(session(made), net).reply("gemini-4-hydrogen", "Be brief.", earlier)
-    assert text == "It is sunny." and raw == dict(model="gemini-4-hydrogen", parts=reply[1]["candidates"][0]["content"]["parts"])
-    said = lambda role, words: dict(role=role, parts=[dict(text=words)])  # noqa: E731
-    assert net.sent(1)["contents"] == [said("user", "Hi"), dict(role="model", parts=own["parts"]), said("user", "And?"),
-                                       said("model", "Yes."), said("user", "Sure?"), said("model", "Sure."),
-                                       said("user", "Weather?")]
-    for answer, why in (((200, dict(candidates=[dict(finishReason="SAFETY")])), "SAFETY"),
-                        ((200, dict(promptFeedback=dict(blockReason="PROHIBITED_CONTENT"))), "PROHIBITED_CONTENT"),
-                        ((200, dict(candidates=[])), "unknown"), ((200, []), "unknown")):
-        with pytest.raises(pv.ProviderError, match=f"no text .reason: {why}"):
-            vx.Vertex(session(made), Net(SIGNED_IN, answer)).reply("gemini-4-hydrogen", "s", earlier)
-
-
-def test_vertex_is_asked_for_the_least_thinking_a_model_accepts(made, monkeypatch):
-    monkeypatch.setattr(vx.Vertex, "levels", {})
-    refusal = (400, dict(error=dict(code=400, message="thinkingLevel is not supported by this model", status="INVALID_ARGUMENT")))
-    level = lambda net, index: net.sent(index).get("generationConfig", {}).get("thinkingConfig", {}).get("thinkingLevel")  # noqa: E731
-    held, turns = session(made), [dict(user="Hi", agent=None)]
-    net = Net(SIGNED_IN, refusal, answered("Fine."), answered("Again."))
-    assert vx.Vertex(held, net).reply("gemini-3.5-flash", "s", turns)[0] == "Fine."
-    assert vx.Vertex(held, net).reply("gemini-3.5-flash", "s", turns)[0] == "Again."
-    assert [level(net, index) for index in (1, 2, 3)] == ["MINIMAL", "LOW", "LOW"]
-    four = Net(refusal, answered("Plain."), answered("Still plain."))
-    assert vx.Vertex(held, four).reply("gemini-4-hydrogen", "s", turns)[0] == "Plain."
-    assert vx.Vertex(held, four).reply("gemini-4-hydrogen", "s", turns)[0] == "Still plain."
-    assert [level(four, index) for index in range(3)] == ["LOW", None, None]
-    other = Net((400, dict(error=dict(message="Publisher Model was not found"))))
-    with pytest.raises(pv.ProviderError, match="Vertex AI answered HTTP 400: Publisher Model was not found"):
-        vx.Vertex(held, other).reply("gemini-9", "s", turns)
-    assert len(other.calls) == 1
-
-
-def test_a_refusal_is_reported_without_the_token_or_the_statement(made, monkeypatch):
-    monkeypatch.setattr(vx.Vertex, "levels", {})
-    turns = [dict(user="Hi", agent=None)]
+def test_a_refusal_is_reported_without_the_token_or_the_statement(made):
     refused = Net((400, dict(error="invalid_grant", error_description="Invalid JWT Signature.")))
     with pytest.raises(pv.ProviderError) as caught:
-        vx.Vertex(session(made), refused).reply("gemini-4-hydrogen", "s", turns)
+        vx.Vertex(session(made), refused).token()
     assert str(caught.value) == "Google refused the Vertex AI key file (HTTP 400): invalid_grant: Invalid JWT Signature."
     assert caught.value.status == 400 and caught.value.provider == "vertex"
     for answer in (OSError("no route to host"), (200, b"<html>"), (200, dict(token_type="Bearer")), (503, b"")):
@@ -279,20 +212,10 @@ def test_a_refusal_is_reported_without_the_token_or_the_statement(made, monkeypa
     with pytest.raises(pv.ProviderError) as caught:
         vx.Vertex(session(made), echoed).models()
     assert "eyJ" not in str(caught.value) and "[key]" in str(caught.value)
-    held = session(made)
-    net = Net(SIGNED_IN, (403, dict(error=dict(message=f"Permission denied for token {TOKEN} on aiplatform.endpoints.predict"))),
-              (401, dict(error=dict(message="Request had invalid authentication credentials."))), SIGNED_IN, answered("Back."))
-    with pytest.raises(pv.ProviderError) as caught:
-        vx.Vertex(held, net).reply("gemini-4-hydrogen", "s", turns)
-    assert caught.value.status == 403 and TOKEN not in str(caught.value) and "Permission denied" in str(caught.value)
-    with pytest.raises(pv.ProviderError, match="HTTP 401"):
-        vx.Vertex(held, net).reply("gemini-4-hydrogen", "s", turns)
-    assert held.token == ""                                      # a refused token is dropped: the next request signs in again
-    assert vx.Vertex(held, net).reply("gemini-4-hydrogen", "s", turns)[0] == "Back." and len(net.calls) == 5
 
 
-def test_the_agent_takes_a_key_file_from_the_page_or_from_googles_usual_variable(made, tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(vx.Vertex, "levels", {})
+
+def test_the_agent_takes_a_key_file_from_the_page_or_from_googles_usual_variable(made, tmp_path, capsys):
     keys = ag.Keys({})
     with pytest.raises(ag.MissingKey, match="Add your Vertex AI key file in Settings"):
         keys.get("vertex")
@@ -302,18 +225,17 @@ def test_the_agent_takes_a_key_file_from_the_page_or_from_googles_usual_variable
         with pytest.raises(ValueError):
             keys.update({"vertex": bad})
     assert keys.get("vertex") is kept and "PRIVATE" not in repr(keys) and str(made["d"]) not in repr(keys)
-    net = Net(SIGNED_IN, answered("Hello."), answered("Hallo."), SIGNED_IN)
+    net = Net(SIGNED_IN, (200, dict(voices=[])), (200, []))
     desk = ag.Agent(keys, net)
+    desk.keys.update({"elevenlabs": EARS})
     assert desk.status()["vertex_project"] == "demo-project-123" and desk.status()["defaults"]["models"]["vertex"]
-    assert desk.think(dict(turn=1, text="Hi", provider="vertex"))["text"] == "Hello."
-    assert net.calls[1]["url"] == HOST + MODEL_PATH.format("global", "gemini-4-hydrogen")
-    assert desk.think(dict(turn=2, text="Hi", provider="vertex", model="gemini-3.8-flash", location="europe-west4"))["text"] == "Hallo."
-    assert net.calls[2]["url"].startswith("https://europe-west4-aiplatform.googleapis.com/v1/projects/demo-project-123/")
-    assert [turn["by"] for turn in desk.turns] == ["vertex", "vertex"] and desk.turns[0]["raw"]["model"] == "gemini-4-hydrogen"
+    call = desk.engine_settings(dict(provider="vertex", location="europe-west4"))
+    assert call["keys"] == dict(elevenlabs=EARS, vertex=dict(token=TOKEN, project="demo-project-123", location="europe-west4"))
+    secret = made["pkcs8"].split("\n")[1][:40]
+    assert secret not in json.dumps(call) and str(made["d"]) not in json.dumps(call)
     for odd in ("us central1", "evil.example", 5):
         with pytest.raises(ValueError, match="Vertex AI location"):
-            desk.think(dict(turn=3, text="Hi", provider="vertex", location=odd))
-    assert len(net.calls) == 3
+            desk.engine_settings(dict(provider="vertex", location=odd))
     assert desk.options()["models"]["vertex"] == list(vx.MODELS) and len(net.calls) == 3    # the token is still good
     refused = ag.Agent(ag.Keys({}), Net((400, dict(error="invalid_grant", error_description="Invalid JWT Signature."))))
     refused.keys.update({"vertex": key_file(made)})
@@ -331,7 +253,7 @@ def test_the_agent_takes_a_key_file_from_the_page_or_from_googles_usual_variable
 
 
 def test_the_server_takes_a_key_file_and_never_sends_it_back(made, tmp_path):
-    net = Net(SIGNED_IN, answered("Hello."))
+    net = Net((200, dict(voices=[])), (200, []), SIGNED_IN)
     server = console.serve(0, console.Console(root=tmp_path, agent=ag.Agent(ag.Keys({}), net)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port = server.server_address[1]
@@ -355,10 +277,10 @@ def test_the_server_takes_a_key_file_and_never_sends_it_back(made, tmp_path):
         status, body = ask("/api/agent")
         shown = json.loads(body)
         assert shown["vertex_project"] == "demo-project-123" and shown["defaults"]["location"] == "global"
-        status, thought = ask("/api/agent/think", dict(turn=1, text="Hi", provider="vertex"))
-        assert status == 200 and json.loads(thought)["text"] == "Hello."
+        status, listed = ask("/api/agent/options", {})
+        assert status == 200 and json.loads(listed)["models"]["vertex"] == list(vx.MODELS)
         secret = made["pkcs8"].split("\n")[1][:40].encode()
-        for seen in (body, thought, ask("/api/agent/options", {})[1]):
+        for seen in (body, listed):
             assert secret not in seen and b"PRIVATE" not in seen and TOKEN.encode() not in seen
         status, body = ask("/api/agent/keys", dict(vertex=None))
         assert status == 200 and json.loads(body)["keys"]["vertex"] is False and json.loads(body)["vertex_project"] is None

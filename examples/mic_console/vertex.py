@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import providers
-from providers import Client, ProviderError, listed, scrub
+from providers import Client, scrub
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SCOPE = "https://www.googleapis.com/auth/cloud-platform"
@@ -158,17 +158,9 @@ def _compact(value: dict) -> bytes:
 
 
 class Vertex(Client):
-    """Gemini through Vertex AI's generateContent. Nothing is stored there: the conversation is sent on every turn."""
+    """A Vertex AI sign-in: the access token the Pipecat engine's Gemini service uses for one call, made here from the
+    service-account key file, which never leaves this process."""
     provider = "vertex"
-    levels: dict[str, str | None] = {}     # per model: the thinking level it accepted
-    unstreamed: set[str] = set()           # models whose stream carried no text
-
-    @staticmethod
-    def said(event: dict) -> str:
-        first = event.get("candidates")
-        first = first[0] if isinstance(first, list) and first and isinstance(first[0], dict) else {}
-        content = first.get("content") if isinstance(first.get("content"), dict) else {}
-        return "".join(part["text"] for part in listed(content.get("parts"), "text") if not part.get("thought"))
 
     def __init__(self, session: Session, send=providers.send, location: str = "global", clock=time.time):
         if not isinstance(location, str) or not LOCATION.fullmatch(location):
@@ -179,10 +171,6 @@ class Vertex(Client):
     def key(self) -> str:                  # what error texts must never show
         return self.session.token
 
-    @property
-    def base(self) -> str:
-        return "https://aiplatform.googleapis.com" if self.location == "global" \
-            else f"https://{self.location}-aiplatform.googleapis.com"
 
     def token(self) -> str:
         """The access token. A new one is asked for five minutes before the current one runs out."""
@@ -216,53 +204,6 @@ class Vertex(Client):
             held.until = now + (life if type(life) in (int, float) and life > 0 else 3600)
             return token
 
-    def headers(self) -> dict:
-        return {"Authorization": f"Bearer {self.token()}"}
-
-    def call(self, method: str, path: str, **options) -> bytes:
-        try:
-            return super().call(method, path, **options)
-        except ProviderError as error:
-            if error.status == 401:        # the token was refused: sign in again on the next request
-                with self.session.lock:
-                    self.session.token = ""
-            raise
-
-    def reply(self, model: str, system: str, turns: list[dict]) -> tuple[str, dict]:
-        contents = []
-        for turn in turns:
-            contents.append({"role": "user", "parts": [{"text": turn["user"]}]})
-            if turn.get("agent") is None:
-                continue
-            # Gemini asks for its own turns back as it sent them, signatures included.
-            own = turn.get("raw") if turn.get("by") == self.provider else None
-            same = isinstance(own, dict) and own.get("model") == model and isinstance(own.get("parts"), list)
-            contents.append({"role": "model", "parts": own["parts"] if same and own["parts"] else [{"text": turn["agent"]}]})
-        project = urllib.parse.quote(self.session.account.project, safe="")
-        path = (f"/v1/projects/{project}/locations/{self.location}/publishers/google/models/"
-                f"{urllib.parse.quote(model, safe='')}:generateContent")
-
-        def payload(level):
-            body = {"contents": contents, "systemInstruction": {"parts": [{"text": system}]}}
-            if level:
-                body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": level.upper()}}
-            return body
-
-        live = path.replace(":generateContent", ":streamGenerateContent?alt=sse")
-        text = self.streamed(model, lambda post: self.least_thinking(live, payload, model, self.levels, post), self.said)
-        if text:
-            return text, None       # its parts are not kept from a stream: the next turn sends the words alone
-        data = self.least_thinking(path, payload, model, self.levels)
-        first = data.get("candidates") if isinstance(data, dict) else None
-        first = first[0] if isinstance(first, list) and first and isinstance(first[0], dict) else {}
-        content = first.get("content") if isinstance(first.get("content"), dict) else {}
-        parts = content.get("parts") if isinstance(content.get("parts"), list) else []
-        text = " ".join(part["text"] for part in listed(parts, "text") if not part.get("thought"))
-        if not text.strip():
-            feedback = data.get("promptFeedback") if isinstance(data, dict) else None
-            why = first.get("finishReason") or (feedback.get("blockReason") if isinstance(feedback, dict) else None)
-            raise self.fail(200, f"Vertex AI returned no text (reason: {scrub(str(why or 'unknown'), self.key)[:60]})")
-        return " ".join(text.split()), dict(model=model, parts=parts)
 
     def models(self) -> list[str]:
         """Signing in is the check that the key file works. The names are suggestions: any Gemini model the project

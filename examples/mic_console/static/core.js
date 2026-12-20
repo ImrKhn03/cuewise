@@ -9,12 +9,12 @@ export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#
 export const fresh = () => ({ packets: 0, reads: 0, replies: 0, held: 0, interrupts: 0, cutins: 0, voiced: false, trip: 0,
   inference: 0, waited: 0, answer: 0, level: -90, peak: -90, speaking: false, last: 0 });
 
-// One object holds what the page knows right now. Every module reads it; app.js and talk.js write it.
+// One object holds what the page knows right now. Every module reads it; app.js and pipecat.js write it.
 export const S = {
   info: null, sid: null, mode: 'observe', running: false, starting: false, server: 'connecting',
   clock: 0, base: 0, frames: [], marks: [], entries: [], queue: [], outbox: [],
-  pause: null, flash: null, replied: null, over: null, spokeAt: 0, playing: false, floor: false, working: null, agentError: null,
-  audio: null, stats: fresh(), keys: { elevenlabs: false, gemini: false, openai: false, vertex: false }, defaults: null,
+  pause: null, flash: null, replied: null, over: null, spokeAt: 0, playing: false, agentError: null,
+  audio: null, engine: null, stats: fresh(), keys: { elevenlabs: false, gemini: false, openai: false, vertex: false }, defaults: null,
 };
 
 const listeners = {};

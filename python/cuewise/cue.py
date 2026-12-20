@@ -15,7 +15,7 @@ class Cue:
     end_of_turn: float | None = None
     """The caller has finished their turn."""
     will_continue: float | None = None
-    """The caller will resume within 1 s (hold the reply)."""
+    """Estimated chance of resuming within 1 s. Informational by default."""
     barge_in: float | None = None
     """While the agent speaks: the caller is taking the floor."""
     backchannel: float | None = None
@@ -75,7 +75,7 @@ def needed_silence_ms(end_of_turn: float, policy: Policy) -> float:
 
 def holds(probabilities: dict[str, float], policy: Policy) -> bool:
     will_continue = probabilities.get("will_continue")
-    return will_continue is not None and will_continue >= policy.hold_threshold
+    return policy.max_hold_ms > 0 and will_continue is not None and will_continue >= policy.hold_threshold
 
 
 def reply_after_ms(probabilities: dict[str, float], policy: Policy) -> float | None:
@@ -104,8 +104,7 @@ def decide(probabilities: dict[str, float], policy: Policy, agent_speaking: bool
         return "interrupt" if barge_in >= policy.barge_threshold else "ignore"
     if probabilities.get("end_of_turn") is not None and policy.timeout_ms and silence_ms >= policy.timeout_ms:
         return "end_turn"
-    held_long_enough = silence_ms > 0 and silence_ms >= policy.max_hold_ms
-    if holds(probabilities, policy) and not held_long_enough:
+    if holds(probabilities, policy) and silence_ms < policy.max_hold_ms:
         return "hold"
     end_of_turn = probabilities.get("end_of_turn")
     if end_of_turn is not None and silence_ms >= needed_silence_ms(end_of_turn, policy):

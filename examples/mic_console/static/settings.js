@@ -5,8 +5,6 @@ import { $, esc, S, on, emit, api, post, toast, kept } from './core.js';
 const REPLY = [
   ['end_of_turn_threshold', 'Reply when "finished" reaches', 'score', 'Lower replies sooner, and cuts into pauses more often.'],
   ['silence_slope', 'What silence is worth', 'slope', 'Silence makes up for a lower score: each second counts this much. 0 means the score alone decides.'],
-  ['hold_threshold', 'Hold when "will continue" reaches', 'score', 'At or above this, the reply waits at least the hold time.'],
-  ['max_hold_ms', 'Hold time', 'ms', 'How long a reply waits when the model expects you to go on.'],
   ['reply_timeout_ms', 'Always reply after', 'ms', 'At this much silence a reply is given whatever the scores say. 0 turns it off.'],
 ];
 const OVERLAP = [
@@ -19,7 +17,6 @@ const UNIT = { slope: 'per second', ms: 'ms' };
 // The host settings docs/live-quickstart.md recommends. "Reset to model defaults" returns to these.
 const HOST = { pause_reads: '200, 500, 800, 1200', overlap_reads: '500,800', detector: 'adaptive', threads: '4',
   turn_profile: 'general', languages: '' };
-const HOST_CHECKS = { one_read: false, raw_echo: false };
 const PROVIDERS = ['elevenlabs', 'gemini', 'openai'];
 const WRITERS = { gemini: 'Gemini', openai: 'OpenAI', vertex: 'Gemini on Vertex AI' };
 
@@ -50,14 +47,14 @@ export function keyHint() {
   return `Choose ${available.map(name => WRITERS[name]).join(' or ')} under “Replies written by” or add credentials for ${writerName()}.`;
 }
 // Remembered in this browser between visits. None of it is secret: API keys are never stored by the page.
-const KEPT = ['llm_provider', 'agent_prompt', 'greeting', 'tts_model', 'stt_model', 'stt_language', 'volume', 'source', 'sample_text',
-  'vertex_location', 'mask_detect', 'mask_bleep', 'mask_padding'];
-const KEPT_CHECKS = ['stream_stt', 'greet', 'auto_stop', 'word_stop', 'aec', 'ns', 'agc', 'room_guard', 'mask', 'mask_model', 'pace'];
+const KEPT = ['llm_provider', 'agent_prompt', 'greeting', 'tts_model', 'stt_language', 'volume', 'source', 'sample_text',
+  'vertex_location'];
+const KEPT_CHECKS = ['greet', 'auto_stop', 'aec', 'ns', 'agc', 'pace'];
 const PRESETS = {
   default: () => ({}),
-  fast: (b) => ({ end_of_turn_threshold: nudge(b.end_of_turn_threshold, -0.1), max_hold_ms: Math.min(b.max_hold_ms ?? 1000, 1000),
+  fast: (b) => ({ end_of_turn_threshold: nudge(b.end_of_turn_threshold, -0.1),
     reply_timeout_ms: b.reply_timeout_ms ? 1000 : b.reply_timeout_ms }),
-  patient: (b) => ({ end_of_turn_threshold: nudge(b.end_of_turn_threshold, 0.1), max_hold_ms: Math.max(b.max_hold_ms ?? 2500, 2500),
+  patient: (b) => ({ end_of_turn_threshold: nudge(b.end_of_turn_threshold, 0.1),
     reply_timeout_ms: b.reply_timeout_ms ? 2500 : b.reply_timeout_ms }),
 };
 
@@ -133,7 +130,6 @@ function mark() {
     custom += differs(name);
   }
   for (const [id, value] of Object.entries(HOST)) other += listed($(id).value).join() !== listed(value).join();
-  for (const [id, value] of Object.entries(HOST_CHECKS)) other += $(id).checked !== value;
   $('settings_state').textContent = custom + other ? `${custom + other} changed` : 'model defaults';
   $('settings_state').classList.toggle('custom', custom + other > 0);
   const pressed = custom === 0 ? 'default' : JSON.stringify(policy()) === preset[1] ? preset[0] : null;
@@ -149,13 +145,11 @@ function schedule(defaults = false, wait = 450) {
   }, wait);
 }
 
-// Everything the server needs to open a test call.
 export function payload(defaults = false) {
   const languages = listed($('languages').value);
-  return { model: $('model').value, threads: Number($('threads').value), one_read: $('one_read').checked,
+  return { model: $('model').value, threads: Number($('threads').value),
     languages: languages.length ? languages : null, turn_profile: $('turn_profile').value, policy: defaults ? {} : policy(),
-    host: { pause_reads: times(), overlap_reads: listed($('overlap_reads').value).map(Number), detector: $('detector').value,
-      raw_echo_when_silent: $('raw_echo').checked } };
+    host: { pause_reads: times(), overlap_reads: listed($('overlap_reads').value).map(Number), detector: $('detector').value } };
 }
 
 // Shows what the server loaded. With `defaults`, the model file's own values fill the fields and become the baseline.
@@ -190,16 +184,12 @@ export function problem(message) {
 export const input = () => ({ source: $('source').value, device: $('device').value, aec: $('aec').checked, ns: $('ns').checked,
   agc: $('agc').checked, text: $('sample_text').value.trim() });
 
-// What agent mode needs for one exchange. `mask` is null unless masking is on.
+// What the Pipecat engine is started with in Agent mode.
 export function agent() {
-  const padding = Number($('mask_padding').value);
-  const mask = $('mask').checked ? { detect: $('mask_detect').value, bleep: listed($('mask_bleep').value).filter((word) => word.length <= 40).slice(0, 200),
-    padding_ms: Number.isInteger(padding) && padding >= 0 && padding <= 500 ? padding : 50 } : null;
   return { provider: $('llm_provider').value, model: $('llm_model').value.trim(), location: $('vertex_location').value.trim(),
     voice: $('voice').value, prompt: $('agent_prompt').value.trim(), greet: $('greet').checked, greeting: $('greeting').value.trim(),
-    tts_model: $('tts_model').value.trim(), stt_model: $('stt_model').value.trim(), language: $('stt_language').value.trim(),
-    stream: $('stream_stt').checked,
-    volume: Number($('volume').value), autoStop: $('auto_stop').checked, wordStop: $('word_stop').checked, mask, hideMasked: $('mask_model').checked, pace: $('pace').checked };
+    tts_model: $('tts_model').value.trim(), language: $('stt_language').value.trim(), volume: Number($('volume').value),
+    autoStop: $('auto_stop').checked, pace: $('pace').checked };
 }
 
 export function devices(list) {
@@ -290,14 +280,13 @@ export async function loadAgent() {
   const status = await (await api('/api/agent')).json(), d = status.defaults, saved = kept.all();
   S.defaults = d;
   const standard = { llm_provider: d.provider, agent_prompt: d.prompt, greeting: d.greeting, tts_model: d.tts_model,
-    stt_model: d.stt_model, stt_language: d.language, vertex_location: d.location };
+    stt_language: d.language, vertex_location: d.location };
   for (const id of KEPT) if (saved[id] !== undefined || standard[id] !== undefined) $(id).value = saved[id] ?? standard[id];
   for (const id of KEPT_CHECKS) if (saved[id] !== undefined) $(id).checked = saved[id];
   models = { ...d.models, ...(saved.models || {}) };
   showVoices([], saved.voice || d.voice);
   showKeys(status.keys, status.vertex_project);
   showInput();
-  $('mask_options').hidden = !$('mask').checked;
   $('load_options').onclick = loadOptions;
 }
 
@@ -349,12 +338,10 @@ export function initSettings() {
     if (slider) slider.addEventListener('input', () => { number.value = slider.value; schedule(); });
   }
   for (const id of ['pause_reads', 'threads', 'languages']) $(id).addEventListener('input', () => schedule());
-  for (const id of ['overlap_reads', 'detector', 'raw_echo', 'turn_profile']) $(id).addEventListener('change', () => schedule(false, 0));
-  $('one_read').addEventListener('change', () => schedule(true, 0));   // the file holds other reply settings for such hosts
+  for (const id of ['overlap_reads', 'detector', 'turn_profile']) $(id).addEventListener('change', () => schedule(false, 0));
   $('model').addEventListener('change', () => schedule(true, 0));      // every model file brings its own settings
   $('defaults').onclick = () => {
     for (const [id, value] of Object.entries(HOST)) $(id).value = value;
-    for (const [id, value] of Object.entries(HOST_CHECKS)) $(id).checked = value;
     schedule(true, 0);
   };
   document.querySelectorAll('[data-preset]').forEach((button) => {
@@ -375,10 +362,9 @@ export function initSettings() {
     kept.set('models', models);
   });
   $('volume').addEventListener('input', () => emit('volume', Number($('volume').value)));
-  for (const id of ['source', 'device', 'aec', 'ns', 'agc', 'room_guard']) $(id).addEventListener('change', () => { showInput(); emit('input'); });
+  for (const id of ['source', 'device', 'aec', 'ns', 'agc']) $(id).addEventListener('change', () => { showInput(); emit('input'); });
   $('pick_vertex').onclick = () => $('vertex_file').click();
   $('vertex_file').addEventListener('change', saveVertex);
-  $('mask').addEventListener('change', () => { $('mask_options').hidden = !$('mask').checked; });
   $('save_keys').onclick = () => saveKeys(false);
   $('forget_keys').onclick = () => saveKeys(true);
   for (const name of PROVIDERS) {

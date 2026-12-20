@@ -69,16 +69,14 @@
       <h2 id="state_title" class="state-title">Press to start</h2>
       <p id="state_detail" class="state-detail">Say a sentence, pause mid-thought, then finish it.</p>
       <div id="stream_box" hidden>
-        <label class="check"><input id="stream_stt" type="checkbox" checked><span>Stream speech to ElevenLabs</span></label>
-        <p class="help" id="stream_hint"></p>
-        <p class="help">Session logs include text. Use test data.</p>
+        <p class="help">Pipecat runs the call, Cuewise takes the turns. Session logs include text: use test data.</p>
       </div>
       <button type="button" id="again" class="ghost small" hidden>Say the test sentence</button>
     </div>
     <dl class="stats">
       <div data-tip="Silence before the model's last reply decision"><dt>Silence</dt><dd id="stat_reply">–</dd></div>
       <div id="stat_b_box"><dt id="stat_b_label">Model read</dt><dd id="stat_b">–</dd></div>
-      <div id="stat_c_box" data-tip="Pauses where the model held its reply and you went on speaking"><dt id="stat_c_label">Good waits</dt><dd id="stat_held">0</dd></div>
+      <div id="stat_c_box" data-tip="Pauses where you resumed before a reply"><dt id="stat_c_label">Resumed</dt><dd id="stat_held">0</dd></div>
       <div id="stat_d_box"><dt id="stat_d_label">Cut-ins</dt><dd id="stat_d">0</dd></div>
     </dl>
     <section class="panel signals">
@@ -105,7 +103,7 @@
         <button type="button" id="clear" class="ghost small">Clear</button>
       </header>
       <ol id="log" class="log key"></ol>
-      <p id="log_empty" class="empty">Nothing yet. Press the microphone and speak: replies, holds and interruptions are listed here as they happen.</p>
+      <p id="log_empty" class="empty">Nothing yet. Press the microphone and speak: replies, pauses and interruptions are listed here as they happen.</p>
     </section>
   </section>
 </main>
@@ -154,30 +152,13 @@
         <label class="field"><span class="field-name">Greeting</span><input id="greeting" autocomplete="off"></label>
         <label class="check"><input id="pace" type="checkbox"><span>Match my speaking pace<span class="help">The runtime's rule-based hint: the agent's voice speeds up or slows down a little (0.85 to 1.15 of its usual pace) with yours.</span></span></label>
         <div class="row">
-          <label class="field"><span class="field-name">Voice model</span><input id="tts_model" data-suggest="tts_models" spellcheck="false" autocomplete="off" data-tip="eleven_flash_v2_5 starts speaking fastest. eleven_v3 and eleven_v4 cannot stream live, so every reply waits for a full request."><datalist id="tts_models"></datalist></label>
-          <label class="field"><span class="field-name">Batch speech-to-text model</span><input id="stt_model" spellcheck="false" autocomplete="off"></label>
+          <label class="field"><span class="field-name">Voice model</span><input id="tts_model" data-suggest="tts_models" spellcheck="false" autocomplete="off" data-tip="eleven_flash_v2_5 starts speaking fastest. eleven_v3 and eleven_v4 cannot use the live voice connection, so each sentence is a separate request."><datalist id="tts_models"></datalist></label>
         </div>
         <div class="row">
           <label class="field"><span class="field-name">Your language</span><input id="stt_language" placeholder="detected" spellcheck="false" autocomplete="off"><span class="help">A code such as en or hi.</span></label>
           <label class="field"><span class="field-name">Agent volume</span><input id="volume" type="range" min="0" max="1" step="0.05" value="0.8"></label>
         </div>
       </details>
-    </details>
-
-    <details class="group" id="group_privacy">
-      <summary>Privacy</summary>
-      <p class="note">Works in Agent mode. The turn model has no output for personal data: this is the runtime's recording helper, and it needs the words and their timings from speech-to-text.</p>
-      <label class="check"><input id="mask" type="checkbox"><span>Mask personal data in each turn's recording<span class="help">Digits and e-mail addresses are muted by a built-in rule. The masked text, and a recording you can play, show under each of your turns.</span></span></label>
-      <div id="mask_options" hidden>
-        <label class="field"><span class="field-name">Also find</span>
-          <select id="mask_detect"><option value="">Nothing more: the built-in rule only</option><option value="pii">Names, addresses and other personal data</option><option value="pci">Payment card data</option><option value="phi">Health data</option><option value="all">Everything ElevenLabs can detect</option></select>
-          <span class="help">Found by ElevenLabs speech-to-text in the same request. Names and numbers spoken as words are only caught this way.</span></label>
-        <div class="row">
-          <label class="field"><span class="field-name">Bleep these words</span><input id="mask_bleep" spellcheck="false" autocomplete="off" placeholder="none"><span class="help">Separated by commas.</span></label>
-          <label class="field"><span class="field-name">Padding</span><span class="with-unit"><input id="mask_padding" type="text" inputmode="numeric" autocomplete="off" data-min="0" data-max="500" data-step="10" value="50"><span>ms</span></span><span class="help">Masked around each word.</span></label>
-        </div>
-        <label class="check"><input id="mask_model" type="checkbox"><span>Hide masked words from the reply model too<span class="help">The agent then answers without knowing them.</span></span></label>
-      </div>
     </details>
 
     <details class="group" id="group_reply" open>
@@ -187,7 +168,7 @@
         <button type="button" data-preset="fast" aria-pressed="false">Faster</button>
         <button type="button" data-preset="patient" aria-pressed="false">More patient</button>
       </div>
-      <p class="help">Model default is what the model file ships with. The other two are starting points to experiment with, not measured settings.</p>
+      <p class="help">Faster lowers the finish threshold. Earlier replies can cut into pauses.</p>
       <div id="reply_fields"></div>
       <label class="field" data-field="pause_reads"><span class="field-name">Ask the model at these silences</span>
         <span class="with-unit"><input id="pause_reads" inputmode="numeric" autocomplete="off"><span>ms</span></span>
@@ -200,14 +181,12 @@
       <p class="note">Tested in Agent mode: talk over the agent while it speaks.</p>
       <div id="overlap_fields"></div>
       <label class="check"><input id="auto_stop" type="checkbox" checked><span>Stop the agent when the model says you interrupted<span class="help">On here so you can see it work. The project's guidance for real calls is to keep it off until measured on your own calls.</span></span></label>
-      <label class="check"><input id="word_stop" type="checkbox" checked><span>Also stop when it hears two of your words over it<span class="help">Pipecat's words rule. The live transcript hears you while the agent talks; its own words and acknowledgements such as "okay" do not count. Needs streaming on in Agent settings.</span></span></label>
       <div class="row">
         <label class="field"><span class="field-name">Speech detector</span>
           <select id="detector"><option value="adaptive">Adaptive (recommended)</option><option value="legacy">Legacy</option><option value="room">Room</option><option value="basic">Basic</option></select></label>
         <label class="field"><span class="field-name">Check after you start</span>
           <select id="overlap_reads"><option value="500,800">500 and 800 ms</option><option value="500">500 ms</option><option value="800">800 ms</option></select></label>
       </div>
-      <label class="check"><input id="raw_echo" type="checkbox"><span>Report the echo score during pauses too<span class="help">A diagnostic. It does not change any decision.</span></span></label>
     </details>
 
     <details class="group" id="group_input">
@@ -217,7 +196,6 @@
       <div id="mic_options">
         <label class="field"><span class="field-name">Device</span><select id="device"><option value="">System default</option></select></label>
         <label class="check"><input id="aec" type="checkbox" checked><span>Browser echo cancellation<span class="help">Keep on with speakers. Turn off with headphones, or to test the model's own echo check.</span></span></label>
-        <label class="check"><input id="room_guard" type="checkbox" checked><span>Filter faint room sounds in Agent mode<span class="help">Reduces background triggers before transcription and checks for sustained speech before stopping a reply. Turn off if your voice is very quiet.</span></span></label>
         <label class="check"><input id="ns" type="checkbox" checked><span>Browser noise suppression</span></label>
         <label class="check"><input id="agc" type="checkbox"><span>Browser automatic gain</span></label>
       </div>
@@ -235,7 +213,6 @@
         <label class="field"><span class="field-name">Turn profile</span><select id="turn_profile"><option>general</option></select><span class="help">Use indic only where you have tested it.</span></label>
       </div>
       <label class="field"><span class="field-name">Limit languages to</span><input id="languages" spellcheck="false" autocomplete="off" placeholder="all"><span class="help" id="language_hint"></span></label>
-      <label class="check"><input id="one_read" type="checkbox"><span>Settings for a host that asks once per pause<span class="help">Loads the model file's reply settings for single-read hosts such as Pipecat.</span></span></label>
     </details>
   </div>
 </aside>

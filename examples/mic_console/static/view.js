@@ -1,31 +1,24 @@
 // What the page shows: the live state, the model's scores, the timeline, the record and the health check.
-import { $, esc, ms, span, prob, icon, S, emit, toast } from './core.js';
+import { $, esc, ms, span, prob, icon, S, toast } from './core.js';
 import { ready, keyHint, writerName } from './settings.js';
 
 const SPAN = 15000, PACKET_MS = 32, HEIGHT = 120;
 const ACTIONS = { end_turn: 'reply', hold: 'hold', wait: 'wait', interrupt: 'stop the agent', ignore: 'ignore' };
 // [score, plain name, the setting it is compared with, colour once it passes]
 const AT_PAUSE = [['end_of_turn', 'Finished speaking', 'end_of_turn_threshold', '--ok'],
-  ['will_continue', 'Will continue', 'hold_threshold', '--primary'], ['sentence_complete', 'Sentence complete']];
+  ['sentence_complete', 'Sentence complete']];
 const OVER_AGENT = [['barge_in', 'Real interruption', 'barge_in_threshold', '--bad'],
   ['backchannel', 'Acknowledgment ("mm-hm")'], ['echo', "Agent's own echo", 'echo_threshold', '--warn']];
 const WHY = { 'score and silence': 'The "finished" score and your silence together were enough.',
   'reply deadline reached': 'You stayed silent for as long as the model asked.',
   'hard timeout': 'The longest allowed silence passed.' };
-const rows = new WeakMap();
 let palette = null, checkedAt = 0, shown = {};
 
 function describe(e) {
   const c = e.cue || {};
   switch (e.type) {
-    case 'you': {
-      const m = e.masked, found = m ? [m.muted && `${m.muted} muted`, m.bleeped && `${m.bleeped} bleeped`].filter(Boolean).join(', ') : '';
-      return { cls: 'you say', key: true, icon: 'user', title: 'You', quote: e.text,
-        text: `${e.seconds} s of audio · ${e.streaming ? 'live transcript finalized in' : 'transcribed in'} ${span(e.hear_ms)}` + (m ? ` · ${found || 'nothing to mask'}` : '')
-          + (m && m.withheld ? ` · recording withheld: ${m.withheld}` : ''), play: e.recording };
-    }
-    case 'continuation': return { cls: 'agent say', key: true, icon: 'bot', title: 'Agent continued',
-      quote: e.text, text: 'Full generation took ' + span(e.think_ms) + ' including the first sentence.' };
+    case 'you': return { cls: 'you say', key: true, icon: 'user', title: 'You', quote: e.text,
+      text: `${e.seconds} s of audio · ${e.partial ? 'answered at the reply from the live transcript' : `live transcript finalized in ${span(e.hear_ms)}`}` };
     case 'agent': return { cls: 'agent say', key: true, icon: 'bot', title: 'Agent', quote: e.text, text: e.opening ? 'greeting' : '',
       lat: e.opening ? [['TTFB', e.speak_ms, '--ok', 'Voice: from the request to the first audio']] : [
         ['Turn', e.waited_ms, '--read', 'Cuewise: your silence before it said "reply now"'],
@@ -42,12 +35,10 @@ function describe(e) {
         ['Processing', e.processing_ms, '--agent', 'Capture to result including inference, queues and transport'],
         ['Decision', e.decision_ms, 'total', 'Estimated speech end to result in the browser']] };
     case 'resumed': return { cls: 'held', key: true, icon: 'hold', title: `Waited for you · you went on after ${ms(e.silence_ms)}`,
-      text: 'The model held its reply through your pause.' };
+      text: 'The pending reply was cancelled when speech resumed.' };
     case 'interrupt': return { cls: 'interrupt', key: true, icon: 'halt',
       title: `Interruption · decision in ${ms(e.decision_ms)}`, text: `Audio ${ms(e.after_ms)} · processing ${ms(e.processing_ms)}` };
     case 'ignored': return { cls: 'ignored', key: true, icon: 'dot', title: 'The agent kept talking over you', text: e.text };
-    case 'cancelled': return { cls: 'cancelled', key: true, icon: 'alert', title: 'Reply dropped: you spoke again before the agent did',
-      text: 'If you were not done, the model replied too early. What you say next is heard together with this.' };
     case 'early': return { cls: 'early', key: true, icon: 'alert', title: `You spoke again ${ms(e.after_ms)} after the reply`,
       text: 'If you were not done, that reply cut in too early.' };
     case 'call': return { cls: 'call', key: true, icon: 'dot', title: 'Call started', text: e.text };
@@ -55,7 +46,7 @@ function describe(e) {
     case 'info': return { cls: 'call', key: true, icon: 'dot', title: e.title, text: e.text };
     case 'pause_read': return { cls: 'read', icon: 'pulse',
       title: `Model read at ${ms(e.silence_ms)} of silence → ${ACTIONS[c.action] || c.action}`,
-      text: `finished ${prob(c.end_of_turn)} · will continue ${prob(c.will_continue)}`
+      text: `finished ${prob(c.end_of_turn)}`
         + (typeof c.reply_after_ms !== 'number' ? '' : ` · reply due at ${ms(c.reply_after_ms)}`) + ` · took ${c.inference_ms} ms` };
     case 'overlap_read': return { cls: 'read', icon: 'pulse',
       title: `Model read ${e.read_ms} ms into your speech over the agent → ${ACTIONS[e.action] || e.action}`,
@@ -96,14 +87,6 @@ export function log(e) {
   item.className = `${d.cls || ''}${d.key ? ' key' : ''}`;
   item.innerHTML = `<time>${(e.t / 1000).toFixed(1)}s</time><span class="who">${icon(d.icon)}</span><div><b>${esc(d.title)}</b>`
     + `${d.quote ? `<q>${esc(d.quote)}</q>` : ''}${d.text ? `<p>${esc(d.text)}</p>` : ''}${latency(d.lat)}</div>`;
-  if (d.play) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'ghost small play';
-    button.textContent = 'Play the masked recording';
-    button.onclick = () => emit('recording', d.play);
-    item.lastChild.append(button);
-  }
   if (e.cue) {
     const details = document.createElement('details');
     details.innerHTML = `<summary>all outputs</summary><pre>${esc(JSON.stringify(e.cue, null, 1))}</pre>`;
@@ -113,27 +96,11 @@ export function log(e) {
   list.append(item);
   while (list.children.length > 400) list.firstChild.remove();
   if (stick) list.scrollTop = list.scrollHeight;
-  rows.set(e, item);
   refreshEmpty();
   return e;
 }
 
 export const note = (text) => log({ type: 'note', t: S.clock, text });
-
-// Adds a remark to a line that is already shown, such as an agent reply that was cut short.
-export function amend(e, remark, faded = false) {
-  const item = rows.get(e);
-  e.remark = remark;
-  S.outbox.push({ type: 'amended', t: e.t, of: e.type, remark });
-  if (!item) return;
-  item.classList.toggle('faded', faded);
-  let line = item.querySelector('p');
-  if (!line) {
-    line = document.createElement('p');
-    item.querySelector('q').after(line);
-  }
-  line.textContent += `${line.textContent ? ' · ' : ''}${remark}`;
-}
 
 function fact(label, value) { return `<span>${esc(label)} <b>${esc(value)}</b></span>`; }
 
@@ -175,7 +142,6 @@ function stage() {
     return st.speaking ? ['overlap', "You're talking over the agent", 'The model is judging whether this is an interruption.', 0]
       : ['agent', 'Agent is speaking', 'Talk over it to test an interruption.', 0];
   }
-  if (S.working) return ['working', S.working, 'The agent is preparing its answer.', 0];
   if (S.flash && performance.now() < S.flash.until) return [...S.flash.view, 0];
   if (st.speaking) return ['speech', "You're speaking", `${Math.max(0, (S.clock - S.spokeAt) / 1000).toFixed(1)} s`, 0];
   if (S.pause) {
@@ -287,7 +253,7 @@ function draw(time) {
   const agent = S.mode === 'agent';
   put('stat_b_label', agent ? 'Answer time' : 'Model read');
   put('stat_b', agent ? (st.answer ? span(st.answer) : '–') : st.reads ? `${Math.round(st.inference)} ms` : '–');
-  put('stat_c_label', agent ? 'Model read' : 'Good waits');
+  put('stat_c_label', agent ? 'Model read' : 'Resumed');
   $('stat_c_box').dataset.tip = agent ? 'Cuewise inference only' : 'Pauses where you continued speaking';
   put('stat_held', agent ? (st.reads ? ms(st.inference) : '–') : String(st.held));
   put('stat_d_label', agent ? 'Interruptions' : 'Cut-ins');

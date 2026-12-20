@@ -38,7 +38,7 @@ def test_each_call_gets_its_own_file_and_the_console_adds_its_errors(tmp_path):
         assert ask(f"/api/log?sid={'b' * 32}", dict(entries=lines)) == (200, dict(written=0))     # an earlier call
         assert ask(f"/api/log?sid={sid}", dict(entries="no"))[0] == 400                        # not recorded itself
         assert ask(f"/api/log?sid={sid}", dict(entries=[{}] * 301))[0] == 400
-        assert ask("/api/agent/think", [])[0] == 400
+        assert ask("/api/agent/keys", [])[0] == 400
         assert ask(f"/api/log?sid={sid}", dict(entries=[dict(type="big", text="x" * 70_000)])) == (200, dict(written=1))
     finally:
         server.shutdown()
@@ -46,7 +46,8 @@ def test_each_call_gets_its_own_file_and_the_console_adds_its_errors(tmp_path):
     saved = [json.loads(line) for line in path.read_text().splitlines()]
     assert [line["type"] for line in saved] == ["session", "read", "you", "server_error", "big"]
     assert saved[0]["config"] == dict(threads=4) and saved[1]["cue"] == dict(end_of_turn=0.91)
-    assert saved[3] == dict(type="server_error", path="/api/agent/think", status=400, error="expected a JSON object",
+    assert saved[3] == dict(type="server_error", path="/api/agent/keys", status=400,
+                            error="send keys for elevenlabs, gemini, openai or vertex",
                             logged_at=saved[3]["logged_at"])
     assert saved[4]["note"] == "too large to keep" and "text" not in saved[4]
 

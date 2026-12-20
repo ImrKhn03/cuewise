@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../examples/mic_console/static/core.js';
-import { availableWriter, keyHint, ready, consoleModels } from '../examples/mic_console/static/settings.js';
+import { availableWriter, keyHint, ready, consoleModels, payload } from '../examples/mic_console/static/settings.js';
+
+test('a call sends only the reply settings you changed, and never a continuation hold', t => {
+  const values = { p_reply_timeout_ms: '800', pause_reads: '200,500,800,1200', overlap_reads: '500,800', threads: '4' };
+  globalThis.document = { getElementById: id => ({ value: values[id] ?? '', checked: false }) };
+  t.after(() => { delete globalThis.document; });
+  assert.deepEqual(payload().policy, { reply_timeout_ms: 800 });
+  assert.deepEqual(payload(true).policy, {});
+  assert.deepEqual(payload().host.pause_reads, [200, 500, 800, 1200]);
+});
 
 test('the lab opens on the measured preview and keeps explicit comparisons exact', () => {
   const stable = { id: 'runs/full-v097/candidate/cuewise-full.onnx', label: 'Full v0.9.7 (candidate)' };

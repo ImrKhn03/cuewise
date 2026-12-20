@@ -1,6 +1,6 @@
 # Cuewise
 
-A local audio model that tells a voice agent **when to speak, wait, hold or yield**. Attach it to any
+A local audio model that tells a voice agent **when to speak, wait or yield**. Attach it to any
 speech-to-text, language model and text-to-speech stack; it runs on the CPU next to your agent.
 
 > Pre-release. The Python package defaults to Smart Turn v3.2. Load a local Cuewise ONNX file
@@ -25,7 +25,7 @@ At each pause in the caller's speech, Cuewise returns scores and an action:
 |---|---|---|
 | `voice_activity` | Is speech audible on the microphone? | Streaming speech start and end events |
 | `end_of_turn` | Has the caller finished? | `end_turn` (reply now) or `wait` |
-| `will_continue` | Will the caller resume within a second? | `hold` (don't start the reply yet) |
+| `will_continue` | Will the caller resume within a second? | Informational for reply timing by default |
 | `barge_in` / `backchannel` / `echo` | While the agent speaks: is this an interruption, an "uh-huh", or the agent's own voice? | `interrupt` or `ignore` |
 | `language` / `phone_line` / `noise` / `speaking_rate` / `sentence_complete` | Facts about the call and the caller's last sentence | None; the host reads them |
 
@@ -207,6 +207,27 @@ turn_analyzer = CuewiseTurnAnalyzer(model="runs/full-v094/timed/cuewise-full.onn
 Pipecat asks the model once at each pause, `VADParams.stop_secs` into the silence. If you changed that setting, pass
 the same value as `CuewiseTurnAnalyzer(vad_stop_secs=...)` so the silence is counted from where the caller stopped.
 
+**Pipecat with every Cuewise decision** (speech detection, pause reads, interruptions, the room filter and pace).
+Put the processor right after the transport's input and give the user aggregator Pipecat's external turn strategies:
+
+```python
+from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
+from cuewise import Cuewise
+from cuewise.integrations.pipecat import CuewiseTranscriptFinalizer, CuewiseTurnProcessor
+
+turns = CuewiseTurnProcessor(Cuewise.load("runs/full-v098/room-filter/cuewise-full.onnx"))
+user = LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies())   # no vad_analyzer
+Pipeline([transport.input(), turns, stt, CuewiseTranscriptFinalizer(), aggregators.user(), llm, tts,
+          transport.output(), aggregators.assistant()])
+```
+
+`CuewiseTranscriptFinalizer` answers at Cuewise's reply with the words heard so far (the latest partial transcript),
+instead of waiting for the speech-to-text service to finalize them; it needs a service that sends partial transcripts.
+
+Only a real interruption stops the agent; an acknowledgement or the agent's own echo does not. Send
+`CuewiseAudioFrame`s with the played audio as `reference` for the echo read. The mic console's Agent mode runs this
+pipeline: see [its notes](examples/mic_console/README.md#how-an-agent-call-runs).
+
 **LiveKit Agents** (a streaming turn detector):
 
 ```python
@@ -223,11 +244,14 @@ Pass a `Policy` or a TOML file to `Cuewise.load(policy=...)`:
 [cuewise]
 end_of_turn_threshold = 0.65  # higher = fewer cut-offs, slower replies; default: the model's own
 silence_slope = 0.29          # how much each second of silence counts towards replying; default: the model's own
-hold_threshold = 0.5          # will_continue probability that holds the reply
-max_hold_ms = 1500            # maximum continuation hold
+max_hold_ms = 0               # no continuation hold (default)
 reply_timeout_ms = 1500       # repeated-read deadline, 0 lets the host time out
 barge_in_threshold = 0.5      # floor-taking probability that interrupts the agent
 ```
+
+The default Python and Node policy uses the finish score and elapsed silence for reply timing. The microphone console never holds a reply for the continuation score: it refuses hold settings. For an older SDK configuration with a positive `max_hold_ms`, remove that override or set it to zero. Existing Python engines and Node workers pick up new defaults when reloaded. The score remains available for diagnostics and optional draft preparation. Cancel pending output when speech resumes. Interruption detection can stop playback only after it starts.
+
+For older benchmark comparisons only, set `max_hold_ms = 1500` and `hold_threshold = 0.5`. The new default shortened mean simulated wait from 614 to 522 ms and increased cut-ins from 397 to 490 on 1,658 unfinished pauses. See the [timing results](docs/delay-plan.md). The separate safety timeout may still fire on a low finish score.
 
 Leave `end_of_turn_threshold` and `silence_slope` out to use the pair stored in the file.
 Change both together. The original v0.8 repeated-read pair predates the corrected hold simulation.

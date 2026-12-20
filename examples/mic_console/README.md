@@ -4,20 +4,25 @@ From the repository root, run `.venv-train/bin/python examples/mic_console/serve
 
 **Observe** runs Cuewise locally with the selected microphone. No API key is needed. Use this mode to compare decision timing across hosts. The optional macOS test voice is an input in place of your microphone.
 
-**Agent** uses live services. Select Agent and enter an ElevenLabs key and the credential for your chosen reply provider in Settings. Secrets stay in server memory. Click Start when ready to send speech. The microphone goes to ElevenLabs and the transcript goes to the selected language model. Streams, retries and voice requests may incur charges. All spoken answers come from the live provider. The optional opening greeting is off by default.
+**Agent** runs the call in a [Pipecat](https://github.com/pipecat-ai/pipecat) pipeline on this computer, and Cuewise makes every turn decision in it. Select Agent and enter an ElevenLabs key and the credential for your chosen reply provider in Settings. Secrets stay in server memory. Click Start when ready to send speech. The caller's speech goes to ElevenLabs and the transcript goes to the selected language model. Streams and voice requests may incur charges. The optional opening greeting is off by default.
 
 For a Google Cloud key file, choose **Gemini on Vertex AI** under **Replies written by**. The Gemini option uses a separate Gemini API key. When you load the page or save credentials while idle, the console keeps a working selection or selects the only configured reply provider. With multiple alternatives, choose one explicitly. Check the provider shown beneath the microphone before starting. A saved credential still needs permission to use the selected model.
 
-- With streaming enabled, detected caller speech is sent over the [ElevenLabs realtime connection](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime) using a [single-use token](https://elevenlabs.io/docs/api-reference/tokens/create). Only Cuewise's reply decision requests a final transcript. Partial words cannot start an answer.
-- Masking and pace matching wait for word times. Requested entity labels must also arrive for masking. A failed stream or unavailable metadata switches to batch recognition for that call. Confirmed interruptions and unfinished turns requiring earlier audio can also use batch recognition. Batch requests use the configured batch model.
-- A generated reply can start synthesis after its first complete sentence. The rest of the reply gets a second voice request. Resuming before playback cancels the pending reply. The interruption switch controls stopping during playback.
-- Use synthetic or consented speech. The local event journal in `runs/mic-console/` includes text, timings and scores. Caller text is unmasked unless masking is enabled. Masking cannot guarantee removal of sensitive information. Use the separate option to hide masked words from the reply model. The original speech must still go to the transcription service. Clearing the screen does not delete logs.
+## How an Agent call runs
 
-## Room noise
+The console starts `pipecat_engine.py` in `.venv-pipecat` (Pipecat 1.17 and `onnx`) for each call, on a free local port, writes the keys to its stdin and stops it with the call. For Vertex AI the engine receives an access token for that call, not the key file. The page sends every 32 ms packet of the microphone with the agent's own playback beside it. `CuewiseTurnProcessor` in [the Pipecat integration](../../python/cuewise/integrations/pipecat.py) runs the selected file on both and drives Pipecat's external turn strategies:
 
-In Agent mode, **Filter faint room sounds** checks the level in short intervals and requires at least four 32 ms packets of nearby sound before accepting a stop. The last 27 packets count during playback. It can miss a very quiet caller. Toggle it off to compare. Browser noise suppression is a separate setting. Saved browser settings take precedence. An unconfirmed speech start alone no longer cancels a pending answer. Confirmed speech can request a final transcript even if the provider sent no partial words.
+- The model's own speech detector marks where the caller starts and stops. Pipecat's Silero detector is not used.
+- At a pause the model is read at the silences under **When to reply**, and the reply comes when the score and the silence allow it. The continuation score never holds a reply in this console.
+- At the reply the agent answers from the live transcript heard so far, without waiting for ElevenLabs to finalize it, so a late or lost final cannot hold the turn open. The log marks such turns "answered at the reply from the live transcript".
+- While the agent speaks, the model is read 500 and 800 ms into the caller's speech. A real interruption stops the agent, and the caller's turn starts with their words from 300 ms before they began. An acknowledgement or the agent's own echo leaves the agent talking and never reaches speech-to-text. **Stop the agent when the model says you interrupted** turns the stopping off; the reads still show.
+- With a room-filter file, speech-to-text hears the cleaned audio (8 ms later) and the model reads the raw microphone.
+- **Match my speaking pace** sets the agent's voice speed from the caller's measured pace, between 0.85 and 1.15 of its usual speed.
+- Language, noise, phone line and sentence complete show under **Model signals** and are kept in the journal.
 
-For the [experimental spectral filter](../../docs/room-filter.md), select **Full v0.9.8 (room filter preview)**. It sends the same cleaned audio to batch and live transcription with an 8 ms signal delay. The filter does not remove personal information. Agent mode still sends speech to ElevenLabs. Observe mode has no transcription path. Keep microphone and playback synchronized for the interruption detector.
+ElevenLabs realtime speech-to-text (`scribe_v2_realtime`) hears the caller; batch speech-to-text is never called. `eleven_v3` and `eleven_v4` cannot use the live voice connection, so each sentence is a separate request. Changing an agent setting mid-call ends the call, because the engine took its settings at the start. With speakers, keep browser echo cancellation on.
+
+Use synthetic or consented speech. The local event journal in `runs/mic-console/` includes text, timings and every model read. Calls are marked `"engine": "pipecat"`. Clearing the screen does not delete logs.
 
 ## Compare like with like
 
@@ -28,10 +33,10 @@ Keep the file hash, voice detector, packet size, read schedule and policy fixed.
 | Model read | Cuewise inference only |
 | Silence | Audio from estimated speech end to the packet that triggered the reply |
 | Decision | Silence plus time for that packet to reach the browser with a result. Processing already includes inference. |
-| STT final | Remaining wait for a usable transcript after the decision, including any review or retry |
-| First sentence or LLM | Generation before the first voice request. Time to first token is part of this interval. |
+| STT final | Remaining wait for the final transcript after the decision |
+| LLM | Generation before the first voice request. Time to first token is part of this interval. |
 | Total | Estimated speech end to scheduled playback. Speaker hardware and room acoustics are outside the measurement. |
 
 Stop the call for medians and sample counts. The console reports p95 starting at 20 observations. Compare multiple calls and count missed replies, cut-ins and false interruptions alongside timing.
 
-Run the offline checks with `PYTHONPATH=training:python:eval .venv-train/bin/python -m pytest -q tests/test_mic*.py` and `node --test tests/mic-realtime.test.mjs`.
+Run the offline checks with `PYTHONPATH=training:python:eval .venv-train/bin/python -m pytest -q tests/test_host.py tests/test_mic*.py`, `PYTHONPATH=python:examples/mic_console .venv-pipecat/bin/python -m pytest -q tests/test_mic_pipecat.py tests/test_pipecat_turns.py` and `node --test tests/mic-*.test.mjs`.
